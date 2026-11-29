@@ -1,0 +1,12 @@
+project_id = "rollcall-pro"
+
+# Public endpoints: callers have no session yet. They protect themselves with
+# server-side validation and database-backed rate limiting.
+[functions.cr-register]
+verify_jwt = false
+
+[functions.student-register]
+verify_jwt = false
+
+[functions.student-login]
+verify_jwt = false
