@@ -105,7 +105,8 @@ export function useOpenSessions() {
     queryFn: async (): Promise<OpenSession[]> => {
       const { data, error } = await supabase.from("student_sessions").select(SESSION_COLUMNS).eq("status", "open").order("starts_at", { ascending: false });
       if (error) throw new Error(error.message);
-      return (data ?? []) as unknown as OpenSession[];
+            // Hide sessions whose window (end time + late extension) has already passed, without waiting for the server timer.
+      return ((data ?? []) as unknown as OpenSession[]).filter((session) => Date.now() <= new Date(session.ends_at).getTime() + session.late_extension_minutes * 60_000);
     },
   });
 }
