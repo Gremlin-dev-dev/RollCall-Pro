@@ -38,6 +38,7 @@ export type MyClass = {
 
 export type ClassStudent = {
   id: string;
+  student_id: string;
   status: "pending" | "verified" | "rejected";
   created_at: string;
   full_name: string;
@@ -56,6 +57,9 @@ export type CourseRow = {
 
 export type SessionRow = {
   id: string;
+  course_id: string;
+  ref_lat: number;
+  ref_lng: number;
   title: string;
   description: string | null;
   session_date: string;
@@ -118,7 +122,7 @@ export function useClassStudents() {
     queryFn: async (): Promise<ClassStudent[]> => {
       const { data, error } = await supabase
         .from("student_memberships")
-        .select("id, status, created_at, student:profiles!student_id(full_name, matric_number)")
+        .select("id, student_id, status, created_at, student:profiles!student_id(full_name, matric_number)")
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
       type Raw = Omit<ClassStudent, "full_name" | "matric_number"> & { student: Maybe<{ full_name: string; matric_number: string | null }> };
@@ -154,7 +158,7 @@ export function useSessions() {
       const { data, error } = await supabase
         .from("attendance_sessions")
         .select(
-          "id, title, description, session_date, starts_at, ends_at, method, radius_m, late_extension_minutes, status, course:courses(code, title), session_credentials(pin, qr_token), attendance_records(count)",
+          "id, course_id, title, description, session_date, starts_at, ends_at, method, radius_m, ref_lat, ref_lng, late_extension_minutes, status, course:courses(code, title), session_credentials(pin, qr_token), attendance_records(count)",
         )
         .order("starts_at", { ascending: false });
       if (error) throw new Error(error.message);
