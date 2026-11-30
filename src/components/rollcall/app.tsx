@@ -3,11 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { AuthView } from "@/components/rollcall/auth-view";
 import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
+import { PrivacyConsentView } from "@/components/rollcall/privacy-notice";
+import { ReapplyView } from "@/components/rollcall/reapply-view";
 import { StatusView } from "@/components/rollcall/status-view";
 import { WorkspaceShell } from "@/components/rollcall/workspace-shell";
 import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
+import { PRIVACY_VERSION } from "@/lib/privacy";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export function RollCallApp() {
@@ -75,18 +78,14 @@ function AppContent() {
     );
   }
 
+  if (profile.consent_version !== PRIVACY_VERSION) {
+    return <PrivacyConsentView onAccept={auth.recordConsent} onSignOut={() => void signOut()} />;
+  }
+
   if (profile.role === null) {
     const application = auth.account?.application ?? null;
     if (profile.status === "rejected" || application?.status === "rejected") {
-      return (
-        <StatusView
-          eyebrow="APPLICATION"
-          title="Application not approved."
-          body="The administrator did not approve your class representative application."
-          detail={application?.rejection_reason ? <p className="rc-form-notice">Reason: {application.rejection_reason}</p> : null}
-          onSignOut={() => void signOut()}
-        />
-      );
+      return <ReapplyView profile={profile} reason={application?.rejection_reason ?? null} onDone={() => void auth.refresh()} onSignOut={() => void signOut()} />;
     }
     return (
       <StatusView
