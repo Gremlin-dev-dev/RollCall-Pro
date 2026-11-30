@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { AuthView } from "@/components/rollcall/auth-view";
 import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
+import { ForgotPasswordView } from "@/components/rollcall/forgot-password-view";
 import { PrivacyConsentView } from "@/components/rollcall/privacy-notice";
 import { ReapplyView } from "@/components/rollcall/reapply-view";
 import { StatusView } from "@/components/rollcall/status-view";
@@ -11,6 +12,7 @@ import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { PRIVACY_VERSION } from "@/lib/privacy";
+import { useRecovering } from "@/lib/recovery";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export function RollCallApp() {
@@ -27,6 +29,7 @@ function AppContent() {
   const auth = useAuth();
   const queryClient = useQueryClient();
   const confirmAction = useConfirm();
+  const recovering = useRecovering();
   const [authRole, setAuthRole] = useState<Role>("student");
   const [section, setSection] = useState<Section>("overview");
 
@@ -50,6 +53,10 @@ function AppContent() {
         body="Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment, then restart the app."
       />
     );
+  }
+
+  if (recovering) {
+    return <ForgotPasswordView />;
   }
 
   if (auth.phase === "loading") {
