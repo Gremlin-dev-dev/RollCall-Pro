@@ -7,6 +7,7 @@ import { Brand } from "@/components/rollcall/brand";
 import { PrivacyNoticeDialog } from "@/components/rollcall/privacy-notice";
 import { ROLE_LABELS, type Role } from "@/components/rollcall/model";
 import { useAuth } from "@/lib/auth";
+import { startRecovery } from "@/lib/recovery";
 import { isValidEmail, isValidMatric, passwordProblem } from "@/lib/rollcall-validation";
 
 type Props = { role: Role; onRoleChange: (role: Role) => void };
@@ -157,6 +158,14 @@ export function AuthView({ role, onRoleChange }: Props) {
                 <ArrowRight aria-hidden="true" />
               </Button>
             </form>
+
+            {mode === "signin" && role === "cr" && (
+              <p className="rc-muted-copy">
+                <button type="button" className="rc-link-button" onClick={startRecovery}>
+                  Forgot password?
+                </button>
+              </p>
+            )}
 
             <div className="rc-connection-note">
               <LockKeyhole aria-hidden="true" />
