@@ -7,6 +7,7 @@ import { ChangePasswordForm } from "@/components/rollcall/change-password";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
+import { useConfirm } from "@/lib/confirm";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import {
   useHistory,
@@ -232,6 +233,7 @@ function MarkAttendance() {
   const sessions = useOpenSessions();
   const history = useHistory();
   const submit = useSubmitAttendance();
+  const confirmAction = useConfirm();
   const [selectedId, setSelectedId] = useState("");
   const [pin, setPin] = useState("");
   const [qrToken, setQrToken] = useState("");
@@ -277,6 +279,12 @@ function MarkAttendance() {
       setMessage("Scan the QR code first.");
       return;
     }
+    const accepted = await confirmAction({
+      title: "Submit attendance?",
+      message: `You are marking attendance for ${selected.course_code} · ${selected.title}. Your location will be checked once, and you cannot submit again for this session.`,
+      confirmLabel: "Submit",
+    });
+    if (!accepted) return;
     try {
       setStage("Getting your location…");
       const position = await getPosition();
