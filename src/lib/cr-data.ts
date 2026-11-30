@@ -149,6 +149,7 @@ export function useCourses() {
 export function useSessions() {
   return useQuery({
     queryKey: [...CR_KEY, "sessions"],
+        refetchInterval: 30_000,
     queryFn: async (): Promise<SessionRow[]> => {
       const { data, error } = await supabase
         .from("attendance_sessions")
