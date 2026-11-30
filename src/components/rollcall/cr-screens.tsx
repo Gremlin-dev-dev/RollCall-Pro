@@ -27,6 +27,7 @@ import {
   type SessionRow,
 } from "@/lib/cr-data";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useResetStudentPassword } from "@/lib/password-reset";
 import { isValidLateExtension } from "@/lib/rollcall-validation";
 
 export function CrScreens({ section, onNavigate }: { section: string; onNavigate: (section: string) => void }) {
@@ -259,14 +260,40 @@ function MyClassScreen() {
 
 /* ---------- Students ---------- */
 
+/* ---------- Students ---------- */
+
 function StudentsScreen() {
   const { data, isLoading, error } = useClassStudents();
   const decide = useDecideMembership();
+  const reset = useResetStudentPassword();
   const [message, setMessage] = useState("");
+  const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   function act(id: string, verify: boolean) {
     setMessage("");
     decide.mutate({ id, verify }, { onError: (failure) => setMessage(failure.message) });
+  }
+
+  function resetPassword(id: string, name: string) {
+    if (!window.confirm(`Reset the password for ${name}? Their current password stops working immediately.`)) return;
+    setMessage("");
+    reset.mutate(id, {
+      onSuccess: (password) => {
+        setCopied(false);
+        setIssued({ name, password });
+      },
+      onError: (failure) => setMessage(failure.message),
+    });
+  }
+
+  async function copyPassword(password: string) {
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+    } catch {
+      setMessage("Could not copy automatically. Select the password and copy it manually.");
+    }
   }
 
   const rows: Row[] = (data ?? []).map((student) => ({
@@ -289,13 +316,18 @@ function StudentsScreen() {
             Reject
           </Button>
         )}
+        {student.status === "verified" && (
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={reset.isPending} onClick={() => resetPassword(student.id, student.full_name)}>
+            Reset password
+          </Button>
+        )}
       </span>,
     ],
   }));
 
   return (
     <>
-      <FormMessage text={message} />
+      <FormMessage text={issued ? "" : message} />
       <RecordsBlock
         columns={["Student name", "Matric number", "Registration date", "Verification status", "Actions"]}
         rows={rows}
@@ -304,6 +336,24 @@ function StudentsScreen() {
         statusOptions={["pending", "verified", "rejected"]}
         empty={{ icon: Users, title: "No students yet", description: "Students appear here after they register with your class code." }}
       />
+      {issued && (
+        <Dialog title={`Temporary password for ${issued.name}`} eyebrow="PASSWORD RESET" onClose={() => setIssued(null)}>
+          <p className="rc-muted-copy">This is shown only once. Give it to the student privately. They should sign in with it, then change it from their profile.</p>
+          <div className="rc-credential">
+            <span className="rc-label">TEMPORARY PASSWORD</span>
+            <h2 className="rc-code-value">{issued.password}</h2>
+          </div>
+          <FormMessage text={message} />
+          <div className="rc-dialog-actions">
+            <Button type="button" variant="outline" className="rc-button rc-button-outline" onClick={() => void copyPassword(issued.password)}>
+              <Copy aria-hidden="true" /> {copied ? "Copied" : "Copy password"}
+            </Button>
+            <Button type="button" className="rc-button rc-button-primary" onClick={() => setIssued(null)}>
+              Done
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }
