@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, CalendarDays, ClipboardList, MapPin, QrCode } fro
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ChangePasswordForm } from "@/components/rollcall/change-password";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
