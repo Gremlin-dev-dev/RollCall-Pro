@@ -167,6 +167,7 @@ function ApplicationsList() {
 
 function ReviewDialog({ application, onClose }: { application: ApplicationRow; onClose: () => void }) {
   const review = useReviewApplication();
+  const confirmAction = useConfirm();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -184,11 +185,26 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
     ["Semester", person?.semester ?? "—"],
   ];
 
-  function decide(approve: boolean) {
+  async function decide(approve: boolean) {
     if (!approve && reason.trim().length < 3) {
       setMessage("Enter a reason for the rejection.");
       return;
     }
+    const name = person?.full_name ?? "this applicant";
+    const accepted = await confirmAction(
+      approve
+        ? {
+            title: `Approve ${name}?`,
+            message: "They will become a class representative and can set up their class right away.",
+            confirmLabel: "Approve",
+          }
+        : {
+            title: `Reject ${name}'s application?`,
+            message: "They will be notified with the reason you entered.",
+            confirmLabel: "Reject application",
+          },
+    );
+    if (!accepted) return;
     setMessage("");
     const input = approve ? { id: application.id, approve } : { id: application.id, approve, reason: reason.trim() };
     review.mutate(input, {
@@ -232,13 +248,13 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
             <Button type="button" variant="outline" className="rc-button rc-button-outline" disabled={review.isPending} onClick={() => setRejecting(true)}>
               Reject
             </Button>
-            <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => decide(true)}>
+            <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => void decide(true)}>
               {review.isPending ? "Approving…" : "Approve"}
             </Button>
           </>
         )}
         {pending && rejecting && (
-          <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => decide(false)}>
+          <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => void decide(false)}>
             {review.isPending ? "Rejecting…" : "Confirm rejection"}
           </Button>
         )}
@@ -281,11 +297,11 @@ function ApprovedCrsList() {
       <Pill key="s" status={cr.status} />,
       formatDate(cr.created_at),
       cr.status === "suspended" ? (
-        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => change(cr.id, cr.full_name, "active")}>
+        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => void change(cr.id, cr.full_name, "active")}>
           Reactivate
         </Button>
       ) : (
-        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => change(cr.id, cr.full_name, "suspended")}>
+        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => void change(cr.id, cr.full_name, "suspended")}>
           Suspend
         </Button>
       ),
