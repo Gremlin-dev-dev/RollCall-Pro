@@ -63,8 +63,8 @@ supabase/
 
 ### 1. Install
 ```sh
-git clone <your-repo-url>
-cd <your-repo-folder>
+git clone https://github.com/Gremlin-dev-dev/RollCall-Pro/
+cd RollCall-Pro
 npm install
 ```
 
