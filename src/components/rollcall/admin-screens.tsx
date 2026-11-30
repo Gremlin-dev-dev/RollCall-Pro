@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { Dialog, Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
+import { useConfirm } from "@/lib/confirm";
 import {
   useActivityLogs,
   useAdminStats,
@@ -251,11 +252,19 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
 function ApprovedCrsList() {
   const { data, isLoading, error } = useApprovedCrs();
   const setStatus = useSetCrStatus();
+  const confirmAction = useConfirm();
   const [message, setMessage] = useState("");
 
-  function change(id: string, name: string, next: "active" | "suspended") {
-    const question = next === "suspended" ? `Suspend ${name}? They will lose access until reactivated.` : `Reactivate ${name}?`;
-    if (!window.confirm(question)) return;
+  async function change(id: string, name: string, next: "active" | "suspended") {
+    const suspending = next === "suspended";
+    const accepted = await confirmAction({
+      title: suspending ? `Suspend ${name}?` : `Reactivate ${name}?`,
+      message: suspending
+        ? "They will lose access to their class representative workspace until you reactivate them."
+        : "They will regain access to their class representative workspace.",
+      confirmLabel: suspending ? "Suspend" : "Reactivate",
+    });
+    if (!accepted) return;
     setMessage("");
     setStatus.mutate({ id, status: next }, { onError: (failure) => setMessage(failure.message) });
   }
