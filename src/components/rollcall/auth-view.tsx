@@ -4,6 +4,7 @@ import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Brand } from "@/components/rollcall/brand";
+import { PrivacyNoticeDialog } from "@/components/rollcall/privacy-notice";
 import { ROLE_LABELS, type Role } from "@/components/rollcall/model";
 import { useAuth } from "@/lib/auth";
 import { isValidEmail, isValidMatric, passwordProblem } from "@/lib/rollcall-validation";
@@ -16,6 +17,7 @@ export function AuthView({ role, onRoleChange }: Props) {
   const [mode, setMode] = useState<Mode>("signin");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   function chooseRole(nextRole: Role) {
     onRoleChange(nextRole);
@@ -77,6 +79,7 @@ export function AuthView({ role, onRoleChange }: Props) {
     }
     setBusy(false);
     if (error) setNotice(error);
+    else if (mode === "create") void auth.recordConsent();
   }
 
   return (
@@ -136,6 +139,18 @@ export function AuthView({ role, onRoleChange }: Props) {
 
             <form className="rc-form" onSubmit={submit}>
               {mode === "signin" ? <SignInFields role={role} /> : <RegistrationFields role={role} />}
+              {mode === "create" && (
+                <label className="rc-consent">
+                  <input type="checkbox" name="privacy" required />
+                  <span>
+                    I have read and agree to the{" "}
+                    <button type="button" className="rc-link-button" onClick={() => setShowPrivacy(true)}>
+                      Privacy Notice
+                    </button>
+                    .
+                  </span>
+                </label>
+              )}
               {notice && <p className="rc-form-notice" role="alert">{notice}</p>}
               <Button type="submit" disabled={busy} className="rc-button rc-button-primary rc-submit-button">
                 {busy ? "Please wait…" : mode === "signin" ? "Sign in" : role === "student" ? "Create account" : "Submit application"}
@@ -151,6 +166,7 @@ export function AuthView({ role, onRoleChange }: Props) {
         </section>
         <footer className="rc-auth-footer"><ShieldCheck aria-hidden="true" /> ROLLCALL PRO <span>·</span> UNIVERSITY ATTENDANCE</footer>
       </div>
+      {showPrivacy && <PrivacyNoticeDialog onClose={() => setShowPrivacy(false)} />}
     </main>
   );
 }
