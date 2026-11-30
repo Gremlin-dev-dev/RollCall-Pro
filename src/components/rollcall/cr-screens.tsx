@@ -541,7 +541,10 @@ function SessionsScreen() {
       session.course_code,
       <div key="t">
         {session.title}
-        <div className="rc-cell-muted">{session.submissions} submitted</div>
+        <div className="rc-cell-muted">
+          {session.submissions} submitted
+          {session.status !== "closed" && ` · closes automatically at ${autoCloseTime(session)}`}
+        </div>
       </div>,
       formatDate(session.session_date),
       timeRange(session),
