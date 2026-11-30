@@ -68,6 +68,7 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
             <span className="rc-topbar-current">{items.find((item) => item.id === section)?.label ?? "Overview"}</span>
           </div>
           <span className="rc-preview-badge"><span /> {userName}</span>
+          <InstallAppButton />
           <Button type="button" variant="ghost" className="rc-topbar-exit" onClick={onSignOut}>Sign out <LogOut aria-hidden="true" /></Button>
         </header>
 
