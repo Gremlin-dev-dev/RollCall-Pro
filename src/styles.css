@@ -387,3 +387,12 @@
 .rc-consent { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.4; }
 .rc-consent input { margin-top: 3px; }
 .rc-link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+
+
+
+/* ---- Install app (PWA) ---- */
+.rc-auth-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rc-steps { margin: 12px 0; padding-left: 20px; }
+.rc-steps li { margin-bottom: 8px; font-size: 14px; line-height: 1.5; }
+@media (max-width: 640px) { .rc-install-text { display: none; } }
