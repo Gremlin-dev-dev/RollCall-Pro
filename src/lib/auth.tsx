@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from "@supabase/supabase-js";
 
 import type { Role } from "@/components/rollcall/model";
+import { PRIVACY_VERSION } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 
 export type AccountStatus = "pending" | "active" | "suspended" | "rejected";
@@ -18,6 +19,7 @@ export type Profile = {
   level: string | null;
   academic_session: string | null;
   semester: string | null;
+  consent_version: string | null;
 };
 
 export type CrApplication = {
@@ -64,12 +66,14 @@ type AuthContextValue = {
   registerCr: (values: CrRegistration) => Promise<string | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Records agreement to the current privacy notice; resolves to an error message or null. */
+  recordConsent: () => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const PROFILE_COLUMNS =
-  "id, role, status, full_name, email, matric_number, department, programme, level, academic_session, semester";
+  "id, role, status, full_name, email, matric_number, department, programme, level, academic_session, semester, consent_version";
 
 async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context;
@@ -201,6 +205,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoadError(result.error);
   }, [userId]);
 
+  const recordConsent = useCallback(async () => {
+    const { error } = await supabase.rpc("accept_privacy_notice", { p_version: PRIVACY_VERSION });
+    if (error) return "Could not save your agreement. Please try again.";
+    const { data } = await supabase.auth.getSession();
+    const id = data.session?.user.id;
+    if (id) {
+      const result = await loadAccount(id);
+      setAccount(result.data);
+      setLoadError(result.error);
+    }
+    return null;
+  }, []);
+
   const phase: AuthContextValue["phase"] =
     session === undefined ? "loading" : session === null ? "signed-out" : account === null && !loadError ? "loading" : "ready";
 
@@ -216,8 +233,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerCr,
       signOut,
       refresh,
+      recordConsent,
     }),
-    [phase, session, account, loadError, signInStaff, signInStudent, registerStudent, registerCr, signOut, refresh],
+    [phase, session, account, loadError, signInStaff, signInStudent, registerStudent, registerCr, signOut, refresh, recordConsent],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
