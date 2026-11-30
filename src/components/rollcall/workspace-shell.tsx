@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/rollcall/brand";
 import { NAVIGATION, ROLE_LABELS, type Role, type Section } from "@/components/rollcall/model";
 import { ScreenView } from "@/components/rollcall/screen-view";
+
+import { InstallAppButton } from "@/components/rollcall/install-app-button";
 import { useUnreadCount } from "@/lib/notifications";
 
 type Props = {
