@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 
@@ -107,6 +107,7 @@ export function RecordsBlock({
 }
 
 export function Dialog({ title, eyebrow, onClose, children }: { title: string; eyebrow: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
   return (
     <div
       className="rc-dialog-backdrop"
@@ -115,11 +116,11 @@ export function Dialog({ title, eyebrow, onClose, children }: { title: string; e
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="rc-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title">
+      <section className="rc-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="rc-dialog-heading">
           <div>
             <p className="rc-eyebrow">{eyebrow}</p>
-            <h2 id="admin-dialog-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
           </div>
           <Button type="button" variant="ghost" className="rc-icon-button" aria-label="Close dialog" onClick={onClose}>
             <X aria-hidden="true" />
