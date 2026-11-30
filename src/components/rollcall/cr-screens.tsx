@@ -5,9 +5,12 @@ import { ArrowRight, BookOpen, CalendarCheck, ClipboardList, Copy, GraduationCap
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/rollcall/empty-state";
+import { EditClassButton } from "@/components/rollcall/class-edit";
 import { Dialog, FormField, Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
+import { SessionAttendanceDialog } from "@/components/rollcall/session-attendance";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
+import { useDeleteSession, useUpdateSession } from "@/lib/cr-actions";
 import {
   useClassStudents,
   useCourses,
@@ -206,7 +209,7 @@ function MyClassScreen() {
               <p className="rc-eyebrow">CLASS GROUP</p>
               <h2>{group ? group.name : "Not set up"}</h2>
             </div>
-            <span className="rc-status-label">{group ? "Active" : "No class yet"}</span>
+            {group ? <EditClassButton group={group} /> : <span className="rc-status-label">No class yet</span>}
           </div>
           {group ? (
             <dl className="rc-detail-grid">
@@ -503,13 +506,21 @@ function CoursesScreen() {
 
 type Place = { lat: number; lng: number; accuracy: number };
 
+function toTimeInput(iso: string): string {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 function SessionsScreen() {
   const sessions = useSessions();
   const courses = useCourses();
   const action = useSessionAction();
+  const remove = useDeleteSession();
   const confirmAction = useConfirm();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<SessionRow | null>(null);
   const [viewing, setViewing] = useState<SessionRow | null>(null);
+  const [checking, setChecking] = useState<SessionRow | null>(null);
   const [message, setMessage] = useState("");
 
   const activeCourses = (courses.data ?? []).filter((course) => course.status === "active");
@@ -533,6 +544,17 @@ function SessionsScreen() {
     action.mutate({ id: session.id, action: kind }, { onError: (error) => setMessage(error.message) });
   }
 
+  async function removeSession(session: SessionRow) {
+    const accepted = await confirmAction({
+      title: `Delete “${session.title}”?`,
+      message: "This session has not opened yet, so no attendance is lost. This cannot be undone.",
+      confirmLabel: "Delete session",
+    });
+    if (!accepted) return;
+    setMessage("");
+    remove.mutate(session.id, { onError: (error) => setMessage(error.message) });
+  }
+
   const rows: Row[] = (sessions.data ?? []).map((session) => ({
     key: session.id,
     status: session.status,
@@ -551,13 +573,26 @@ function SessionsScreen() {
       <Pill key="s" status={session.status} />,
       <span key="a" className="rc-row-actions">
         {session.status === "scheduled" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => void run(session, "open")}>
-            Open
-          </Button>
+          <>
+            <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => run(session, "open")}>
+              Open
+            </Button>
+            <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" onClick={() => setEditing(session)}>
+              Edit
+            </Button>
+            <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={remove.isPending} onClick={() => removeSession(session)}>
+              Delete
+            </Button>
+          </>
         )}
         {session.status === "open" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => void run(session, "close")}>
+          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => run(session, "close")}>
             Close
+          </Button>
+        )}
+        {session.status !== "scheduled" && (
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" onClick={() => setChecking(session)}>
+            Attendance
           </Button>
         )}
         {session.status !== "closed" && (
@@ -586,18 +621,30 @@ function SessionsScreen() {
         statusOptions={["scheduled", "open", "closed"]}
         empty={{ icon: CalendarCheck, title: "No attendance sessions yet", description: "Create a session, then open it when class starts." }}
       />
-      {creating && <CreateSessionDialog courses={activeCourses} onClose={() => setCreating(false)} />}
+      {(creating || editing) && (
+        <CreateSessionDialog
+          courses={activeCourses}
+          session={editing}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+        />
+      )}
       {viewing && <CredentialsDialog session={viewing} onClose={() => setViewing(null)} />}
+      {checking && <SessionAttendanceDialog session={checking} onClose={() => setChecking(null)} />}
     </>
   );
 }
 
-function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClose: () => void }) {
+function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow[]; session?: SessionRow | null | undefined; onClose: () => void }) {
   const create = useCreateSession();
-  const [place, setPlace] = useState<Place | null>(null);
-  const [locationText, setLocationText] = useState("");
-  const [extension, setExtension] = useState("15");
+  const update = useUpdateSession();
+  const [place, setPlace] = useState<Place | null>(session ? { lat: session.ref_lat, lng: session.ref_lng, accuracy: 0 } : null);
+  const [locationText, setLocationText] = useState(session ? "Using the saved location. Capture again only if you want to change it." : "");
+  const [extension, setExtension] = useState(String(session?.late_extension_minutes ?? 15));
   const [message, setMessage] = useState("");
+  const saving = create.isPending || update.isPending;
 
   function capture() {
     if (!navigator.geolocation) {
@@ -632,30 +679,30 @@ function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClo
     if (method !== "qr" && method !== "pin" && method !== "qr_pin") return setMessage("Choose an attendance method.");
 
     setMessage("");
-    create.mutate(
-      {
-        courseId: formValue(data, "course"),
-        title: formValue(data, "title"),
-        description: formValue(data, "description"),
-        sessionDate: date,
-        startsAt: starts.toISOString(),
-        endsAt: ends.toISOString(),
-        method,
-        lat: place.lat,
-        lng: place.lng,
-        radius,
-        lateMinutes,
-      },
-      { onSuccess: onClose, onError: (error) => setMessage(error.message) },
-    );
+    const payload = {
+      courseId: formValue(data, "course"),
+      title: formValue(data, "title"),
+      description: formValue(data, "description"),
+      sessionDate: date,
+      startsAt: starts.toISOString(),
+      endsAt: ends.toISOString(),
+      method,
+      lat: place.lat,
+      lng: place.lng,
+      radius,
+      lateMinutes,
+    } as const;
+    const handlers = { onSuccess: onClose, onError: (error: Error) => setMessage(error.message) };
+    if (session) update.mutate({ id: session.id, ...payload }, handlers);
+    else create.mutate(payload, handlers);
   }
 
   return (
-    <Dialog title="Create attendance session" eyebrow="NEW SESSION" onClose={onClose}>
+    <Dialog title={session ? "Edit attendance session" : "Create attendance session"} eyebrow={session ? "EDIT SESSION" : "NEW SESSION"} onClose={onClose}>
       <form className="rc-dialog-form" onSubmit={submit}>
         <label className="rc-field" htmlFor="session-course">
           <span className="rc-label">COURSE</span>
-          <select id="session-course" name="course" className="rc-select" required defaultValue="">
+          <select id="session-course" name="course" className="rc-select" required defaultValue={session?.course_id ?? ""}>
             <option value="" disabled>
               Select a course
             </option>
@@ -666,14 +713,14 @@ function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClo
             ))}
           </select>
         </label>
-        <FormField label="SESSION TITLE" name="title" />
-        <FormField label="SESSION DATE" name="date" type="date" />
+        <FormField label="SESSION TITLE" name="title" defaultValue={session?.title ?? ""} />
+        <FormField label="SESSION DATE" name="date" type="date" defaultValue={session?.session_date ?? ""} />
         <div className="rc-dialog-two">
-          <FormField label="START TIME" name="start" type="time" />
-          <FormField label="END TIME" name="end" type="time" />
+          <FormField label="START TIME" name="start" type="time" defaultValue={session ? toTimeInput(session.starts_at) : ""} />
+          <FormField label="END TIME" name="end" type="time" defaultValue={session ? toTimeInput(session.ends_at) : ""} />
         </div>
         <div className="rc-dialog-two">
-          <FormField label="GPS RADIUS (METRES)" name="radius" type="number" min={10} max={1000} defaultValue="100" />
+          <FormField label="GPS RADIUS (METRES)" name="radius" type="number" min={10} max={1000} defaultValue={String(session?.radius_m ?? 100)} />
           <label className="rc-field" htmlFor="late-extension">
             <span className="rc-label">LATE EXTENSION (MINUTES)</span>
             <Input id="late-extension" className="rc-input" type="number" min={0} max={60} step={1} value={extension} onChange={(event) => setExtension(event.target.value)} required />
@@ -681,7 +728,7 @@ function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClo
         </div>
         <label className="rc-field" htmlFor="attendance-method">
           <span className="rc-label">ATTENDANCE METHOD</span>
-          <select id="attendance-method" name="method" className="rc-select" defaultValue="qr_pin">
+          <select id="attendance-method" name="method" className="rc-select" defaultValue={session?.method ?? "qr_pin"}>
             <option value="qr">QR code</option>
             <option value="pin">PIN</option>
             <option value="qr_pin">QR code and PIN</option>
@@ -689,7 +736,7 @@ function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClo
         </label>
         <label className="rc-field" htmlFor="session-description">
           <span className="rc-label">DESCRIPTION (OPTIONAL)</span>
-          <textarea id="session-description" name="description" className="rc-textarea" rows={2} maxLength={1000} />
+          <textarea id="session-description" name="description" className="rc-textarea" rows={2} maxLength={1000} defaultValue={session?.description ?? ""} />
         </label>
         <div className="rc-location-capture">
           <Button type="button" variant="outline" className="rc-button rc-button-outline" onClick={capture}>
@@ -697,13 +744,14 @@ function CreateSessionDialog({ courses, onClose }: { courses: CourseRow[]; onClo
           </Button>
           <span>{locationText || "Stand where class is held. Students must be within the radius of this point."}</span>
         </div>
+        {session && <p className="rc-muted-copy">Saving creates a new PIN and QR code for this session.</p>}
         <FormMessage text={message} />
         <div className="rc-dialog-actions">
           <Button type="button" variant="outline" className="rc-button rc-button-outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" className="rc-button rc-button-primary" disabled={create.isPending}>
-            {create.isPending ? "Saving…" : "Create session"}
+          <Button type="submit" className="rc-button rc-button-primary" disabled={saving}>
+            {saving ? "Saving…" : session ? "Save changes" : "Create session"}
           </Button>
         </div>
       </form>
