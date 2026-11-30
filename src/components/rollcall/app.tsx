@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { AuthView } from "@/components/rollcall/auth-view";
+import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
 import { StatusView } from "@/components/rollcall/status-view";
 import { WorkspaceShell } from "@/components/rollcall/workspace-shell";
 import type { Role, Section } from "@/components/rollcall/model";
@@ -11,7 +12,9 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 export function RollCallApp() {
   return (
     <AuthProvider>
-      <AppContent />
+      <ConfirmProvider>
+        <AppContent />
+      </ConfirmProvider>
     </AuthProvider>
   );
 }
