@@ -29,7 +29,12 @@ export function StudentScreens({ section, onNavigate }: { section: string; onNav
     case "history":
       return <History />;
     case "student-profile":
-      return <StudentProfile />;
+            return (
+        <>
+          <StudentProfile />
+          <ChangePasswordForm />
+        </>
+      );
     default:
       return null;
   }
