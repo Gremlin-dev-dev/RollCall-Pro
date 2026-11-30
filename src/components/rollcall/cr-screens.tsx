@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { Dialog, FormField, Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
+import { useConfirm } from "@/lib/confirm";
 import {
   useClassStudents,
   useCourses,
@@ -137,6 +138,7 @@ function MyClassScreen() {
   const profile = useAuth().account?.profile ?? null;
   const create = useCreateClass();
   const regenerate = useRegenerateCode();
+  const confirmAction = useConfirm();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -168,8 +170,13 @@ function MyClassScreen() {
     }
   }
 
-  function regenerateCode() {
-    if (!window.confirm("Generate a new registration code? The old code stops working immediately.")) return;
+  async function regenerateCode() {
+    const accepted = await confirmAction({
+      title: "Generate a new registration code?",
+      message: "The old code stops working immediately. Students who have not registered yet will need the new one.",
+      confirmLabel: "Generate new code",
+    });
+    if (!accepted) return;
     setMessage("");
     regenerate.mutate(undefined, { onError: (error) => setMessage(error.message) });
   }
@@ -260,12 +267,11 @@ function MyClassScreen() {
 
 /* ---------- Students ---------- */
 
-/* ---------- Students ---------- */
-
 function StudentsScreen() {
   const { data, isLoading, error } = useClassStudents();
   const decide = useDecideMembership();
   const reset = useResetStudentPassword();
+  const confirmAction = useConfirm();
   const [message, setMessage] = useState("");
   const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -275,8 +281,13 @@ function StudentsScreen() {
     decide.mutate({ id, verify }, { onError: (failure) => setMessage(failure.message) });
   }
 
-  function resetPassword(id: string, name: string) {
-    if (!window.confirm(`Reset the password for ${name}? Their current password stops working immediately.`)) return;
+  async function resetPassword(id: string, name: string) {
+    const accepted = await confirmAction({
+      title: `Reset the password for ${name}?`,
+      message: "Their current password stops working immediately. You will be shown a temporary password to give them.",
+      confirmLabel: "Reset password",
+    });
+    if (!accepted) return;
     setMessage("");
     reset.mutate(id, {
       onSuccess: (password) => {
@@ -317,7 +328,7 @@ function StudentsScreen() {
           </Button>
         )}
         {student.status === "verified" && (
-          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={reset.isPending} onClick={() => resetPassword(student.id, student.full_name)}>
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={reset.isPending} onClick={() => void resetPassword(student.id, student.full_name)}>
             Reset password
           </Button>
         )}
@@ -467,14 +478,22 @@ function SessionsScreen() {
   const sessions = useSessions();
   const courses = useCourses();
   const action = useSessionAction();
+  const confirmAction = useConfirm();
   const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState<SessionRow | null>(null);
   const [message, setMessage] = useState("");
 
   const activeCourses = (courses.data ?? []).filter((course) => course.status === "active");
 
-  function run(session: SessionRow, kind: "open" | "close") {
-    if (kind === "close" && !window.confirm("Close this session? Students without a submission will be marked absent.")) return;
+  async function run(session: SessionRow, kind: "open" | "close") {
+    if (kind === "close") {
+      const accepted = await confirmAction({
+        title: "Close this session?",
+        message: "Students who have not submitted will be marked absent. This cannot be undone.",
+        confirmLabel: "Close session",
+      });
+      if (!accepted) return;
+    }
     setMessage("");
     action.mutate({ id: session.id, action: kind }, { onError: (error) => setMessage(error.message) });
   }
@@ -494,12 +513,12 @@ function SessionsScreen() {
       <Pill key="s" status={session.status} />,
       <span key="a" className="rc-row-actions">
         {session.status === "scheduled" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => run(session, "open")}>
+          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => void run(session, "open")}>
             Open
           </Button>
         )}
         {session.status === "open" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => run(session, "close")}>
+          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={action.isPending} onClick={() => void run(session, "close")}>
             Close
           </Button>
         )}
