@@ -143,9 +143,15 @@ function MyClassScreen() {
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const accepted = await confirmAction({
+      title: `Create “${formValue(data, "name")}”?`,
+      message: "You can manage only one class group, and its details cannot be edited afterwards in this version. Please check them carefully.",
+      confirmLabel: "Create class group",
+    });
+    if (!accepted) return;
     setMessage("");
     create.mutate(
       {
@@ -276,7 +282,14 @@ function StudentsScreen() {
   const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  function act(id: string, verify: boolean) {
+  async function act(id: string, verify: boolean) {
+    const name = data?.find((student) => student.id === id)?.full_name ?? "this student";
+    const accepted = await confirmAction({
+      title: verify ? `Verify ${name}?` : `Reject ${name}?`,
+      message: verify ? "They will be able to see your courses and mark attendance." : "They will lose access to your class and cannot mark attendance.",
+      confirmLabel: verify ? "Verify" : "Reject",
+    });
+    if (!accepted) return;
     setMessage("");
     decide.mutate({ id, verify }, { onError: (failure) => setMessage(failure.message) });
   }
@@ -318,12 +331,12 @@ function StudentsScreen() {
       <Pill key="s" status={student.status} />,
       <span key="a" className="rc-row-actions">
         {student.status !== "verified" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={decide.isPending} onClick={() => act(student.id, true)}>
+          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={decide.isPending} onClick={() => void act(student.id, true)}>
             Verify
           </Button>
         )}
         {student.status !== "rejected" && (
-          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={decide.isPending} onClick={() => act(student.id, false)}>
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={decide.isPending} onClick={() => void act(student.id, false)}>
             Reject
           </Button>
         )}
@@ -376,6 +389,7 @@ function CoursesScreen() {
   const cls = useMyClass();
   const save = useSaveCourse();
   const setStatus = useSetCourseStatus();
+  const confirmAction = useConfirm();
   const [editing, setEditing] = useState<CourseRow | "new" | null>(null);
   const [message, setMessage] = useState("");
 
@@ -397,9 +411,18 @@ function CoursesScreen() {
     );
   }
 
-  function toggle(course: CourseRow) {
+  async function toggle(course: CourseRow) {
+    const archiving = course.status === "active";
+    if (archiving) {
+      const accepted = await confirmAction({
+        title: `Archive ${course.code}?`,
+        message: "It will no longer appear in students' course lists and you cannot start new sessions for it until you restore it. Existing records are kept.",
+        confirmLabel: "Archive course",
+      });
+      if (!accepted) return;
+    }
     setMessage("");
-    setStatus.mutate({ id: course.id, status: course.status === "active" ? "archived" : "active" }, { onError: (error) => setMessage(error.message) });
+    setStatus.mutate({ id: course.id, status: archiving ? "archived" : "active" }, { onError: (error) => setMessage(error.message) });
   }
 
   const rows: Row[] = (courses.data ?? []).map((course) => ({
@@ -416,7 +439,7 @@ function CoursesScreen() {
         <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" onClick={() => { setMessage(""); setEditing(course); }}>
           Edit
         </Button>
-        <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => toggle(course)}>
+        <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => void toggle(course)}>
           {course.status === "active" ? "Archive" : "Restore"}
         </Button>
       </span>,
@@ -486,14 +509,20 @@ function SessionsScreen() {
   const activeCourses = (courses.data ?? []).filter((course) => course.status === "active");
 
   async function run(session: SessionRow, kind: "open" | "close") {
-    if (kind === "close") {
-      const accepted = await confirmAction({
-        title: "Close this session?",
-        message: "Students who have not submitted will be marked absent. This cannot be undone.",
-        confirmLabel: "Close session",
-      });
-      if (!accepted) return;
-    }
+    const accepted = await confirmAction(
+      kind === "close"
+        ? {
+            title: "Close this session?",
+            message: "Students who have not submitted will be marked absent. This cannot be undone.",
+            confirmLabel: "Close session",
+          }
+        : {
+            title: `Open “${session.title}”?`,
+            message: "Verified students will be notified and can start submitting attendance right away.",
+            confirmLabel: "Open session",
+          },
+    );
+    if (!accepted) return;
     setMessage("");
     action.mutate({ id: session.id, action: kind }, { onError: (error) => setMessage(error.message) });
   }
@@ -706,9 +735,17 @@ function CredentialsDialog({ session, onClose }: { session: SessionRow; onClose:
 function LateScreen() {
   const { data, isLoading, error } = useLateRecords();
   const decide = useDecideLate();
+  const confirmAction = useConfirm();
   const [message, setMessage] = useState("");
 
-  function act(id: string, accept: boolean) {
+  async function act(id: string, accept: boolean) {
+    const name = data?.find((record) => record.id === id)?.student_name ?? "this student";
+    const accepted = await confirmAction({
+      title: accept ? `Accept late attendance for ${name}?` : `Reject late attendance for ${name}?`,
+      message: accept ? "They will be marked present (late)." : "They will not be counted as present for this session.",
+      confirmLabel: accept ? "Accept" : "Reject",
+    });
+    if (!accepted) return;
     setMessage("");
     decide.mutate({ id, accept }, { onError: (failure) => setMessage(failure.message) });
   }
@@ -726,10 +763,10 @@ function LateScreen() {
       <Pill key="s" status={record.status} />,
       record.status === "late_pending" ? (
         <span key="a" className="rc-row-actions">
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={decide.isPending} onClick={() => act(record.id, true)}>
+          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={decide.isPending} onClick={() => void act(record.id, true)}>
             Accept
           </Button>
-          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={decide.isPending} onClick={() => act(record.id, false)}>
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={decide.isPending} onClick={() => void act(record.id, false)}>
             Reject
           </Button>
         </span>
