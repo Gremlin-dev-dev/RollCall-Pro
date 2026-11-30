@@ -7,6 +7,7 @@ import { StatusView } from "@/components/rollcall/status-view";
 import { WorkspaceShell } from "@/components/rollcall/workspace-shell";
 import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { useConfirm } from "@/lib/confirm";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export function RollCallApp() {
@@ -22,10 +23,17 @@ export function RollCallApp() {
 function AppContent() {
   const auth = useAuth();
   const queryClient = useQueryClient();
+  const confirmAction = useConfirm();
   const [authRole, setAuthRole] = useState<Role>("student");
   const [section, setSection] = useState<Section>("overview");
 
   async function signOut() {
+    const accepted = await confirmAction({
+      title: "Sign out?",
+      message: "You will need to sign in again to continue.",
+      confirmLabel: "Sign out",
+    });
+    if (!accepted) return;
     await auth.signOut();
     queryClient.clear();
     setSection("overview");
