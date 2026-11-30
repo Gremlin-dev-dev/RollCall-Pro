@@ -4,6 +4,7 @@ import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Brand } from "@/components/rollcall/brand";
+import { InstallAppButton } from "@/components/rollcall/install-app-button";
 import { PrivacyNoticeDialog } from "@/components/rollcall/privacy-notice";
 import { ROLE_LABELS, type Role } from "@/components/rollcall/model";
 import { useAuth } from "@/lib/auth";
@@ -86,7 +87,10 @@ export function AuthView({ role, onRoleChange }: Props) {
   return (
     <main className="rc-auth-page">
       <div className="rc-auth-wrap">
-        <header className="rc-auth-brand-row"><Brand /></header>
+        <header className="rc-auth-brand-row">
+          <Brand />
+          <InstallAppButton />
+        </header>
         <section className="rc-auth-card" aria-labelledby="auth-heading">
           <div className="rc-role-switch" role="tablist" aria-label="Account type">
             {(["student", "cr", "admin"] as const).map((option) => (
