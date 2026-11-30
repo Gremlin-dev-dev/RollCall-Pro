@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { AuthView } from "@/components/rollcall/auth-view";
@@ -12,10 +12,15 @@ import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { PRIVACY_VERSION } from "@/lib/privacy";
+import { registerServiceWorker } from "@/lib/pwa";
 import { useRecovering } from "@/lib/recovery";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export function RollCallApp() {
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
   return (
     <AuthProvider>
       <ConfirmProvider>
