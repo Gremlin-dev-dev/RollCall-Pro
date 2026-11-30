@@ -64,6 +64,12 @@ function formValue(data: FormData, name: string): string {
   return String(data.get(name) ?? "").trim();
 }
 
+
+function autoCloseTime(session: SessionRow): string {
+  const closesAt = new Date(new Date(session.ends_at).getTime() + session.late_extension_minutes * 60_000);
+  return closesAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 function timeRange(session: SessionRow): string {
   const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const late = session.late_extension_minutes > 0 ? ` (+${session.late_extension_minutes} min late)` : "";
