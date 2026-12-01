@@ -60,6 +60,7 @@ export type SessionRow = {
   course_id: string;
   ref_lat: number;
   ref_lng: number;
+  venue: string | null;
   title: string;
   description: string | null;
   session_date: string;
@@ -153,12 +154,12 @@ export function useCourses() {
 export function useSessions() {
   return useQuery({
     queryKey: [...CR_KEY, "sessions"],
-        refetchInterval: 30_000,
+    refetchInterval: 30_000,
     queryFn: async (): Promise<SessionRow[]> => {
       const { data, error } = await supabase
         .from("attendance_sessions")
         .select(
-          "id, course_id, title, description, session_date, starts_at, ends_at, method, radius_m, ref_lat, ref_lng, late_extension_minutes, status, course:courses(code, title), session_credentials(pin, qr_token), attendance_records(count)",
+          "id, course_id, title, description, session_date, starts_at, ends_at, method, radius_m, ref_lat, ref_lng, venue, late_extension_minutes, status, course:courses(code, title), session_credentials(pin, qr_token), attendance_records(count)",
         )
         .order("starts_at", { ascending: false });
       if (error) throw new Error(error.message);
@@ -269,6 +270,7 @@ export function useSetCourseStatus() {
 
 export type NewSession = {
   courseId: string;
+  venue: string;
   title: string;
   description: string;
   sessionDate: string;
@@ -295,6 +297,7 @@ export function useCreateSession() {
       p_ref_lng: v.lng,
       p_radius_m: v.radius,
       p_late_extension_minutes: v.lateMinutes,
+      p_venue: v.venue,
     });
     if (error) throw failure(error);
   });
