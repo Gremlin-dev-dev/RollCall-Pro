@@ -570,6 +570,7 @@ function SessionsScreen() {
       <div key="t">
         {session.title}
         <div className="rc-cell-muted">
+          {session.venue ? `${session.venue} · ` : ""}
           {session.submissions} submitted
           {session.status !== "closed" && ` · closes automatically at ${autoCloseTime(session)}`}
         </div>
@@ -677,6 +678,8 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
     const lateMinutes = Number(extension);
     const radius = Number(formValue(data, "radius"));
     const method = formValue(data, "method");
+    const venue = formValue(data, "venue");
+    if (venue.length < 1 || venue.length > 80) return setMessage("Enter the venue, for example LT3 (80 characters at most).");
     const week = Number(formValue(data, "week"));
 
     if (!place) return setMessage("Capture your location first. It becomes the attendance reference point.");
@@ -689,6 +692,7 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
     setMessage("");
     const payload = {
       courseId: formValue(data, "course"),
+      venue,
       title: `Week ${week}`,
       description: formValue(data, "description"),
       sessionDate: date,
@@ -721,6 +725,7 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
             ))}
           </select>
         </label>
+        <FormField label="VENUE" name="venue" placeholder="e.g. LT3" defaultValue={session?.venue ?? ""} />
         <FormField label="WEEK" name="week" type="number" min={1} max={52} placeholder="e.g. 3" defaultValue={weekOf(session?.title)} />
         <FormField label="SESSION DATE" name="date" type="date" defaultValue={session?.session_date ?? ""} />
         <div className="rc-dialog-two">
