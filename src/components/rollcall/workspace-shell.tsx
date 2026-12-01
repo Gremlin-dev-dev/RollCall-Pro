@@ -2,11 +2,13 @@ import { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BottomNav } from "@/components/rollcall/bottom-nav";
 import { Brand } from "@/components/rollcall/brand";
-import { NAVIGATION, ROLE_LABELS, type Role, type Section } from "@/components/rollcall/model";
-import { ScreenView } from "@/components/rollcall/screen-view";
 import { InstallAppButton } from "@/components/rollcall/install-app-button";
-import { useUnreadCount } from "@/lib/notifications";
+import { NAVIGATION, ROLE_LABELS, type Role, type Section } from "@/components/rollcall/model";
+import { PRIMARY_NAV } from "@/components/rollcall/nav-config";
+import { ScreenView } from "@/components/rollcall/screen-view";
+import { useNavBadges } from "@/lib/nav-badges";
 
 type Props = {
   role: Role;
@@ -19,7 +21,8 @@ type Props = {
 export function WorkspaceShell({ role, section, onSectionChange, userName, onSignOut }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const items = NAVIGATION[role];
-  const unread = useUnreadCount().data ?? 0;
+  const badges = useNavBadges(role);
+  const more = items.filter((item) => !PRIMARY_NAV[role].includes(item.id));
 
   function navigateTo(nextSection: Section) {
     onSectionChange(nextSection);
@@ -47,7 +50,7 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
                 onClick={() => navigateTo(item.id)}
               >
                 <Icon aria-hidden="true" /> <span>{item.label}</span>
-                {item.id.includes("notifications") && unread > 0 && <span className="rc-nav-badge">{unread}</span>}
+                {(badges[item.id] ?? 0) > 0 && <span className="rc-nav-badge">{badges[item.id]}</span>}
               </Button>
             );
           })}
@@ -71,13 +74,15 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
           <Button type="button" variant="ghost" className="rc-topbar-exit" onClick={onSignOut}>Sign out <LogOut aria-hidden="true" /></Button>
         </header>
 
+        <button type="button" tabIndex={-1} aria-label="Close menu" className={`rc-menu-scrim${menuOpen ? " is-open" : ""}`} onClick={() => setMenuOpen(false)} />
+
         <div className={`rc-mobile-menu${menuOpen ? " is-open" : ""}`} aria-hidden={!menuOpen}>
           <div className="rc-mobile-menu-role">
             <span className="rc-eyebrow">{ROLE_LABELS[role].toUpperCase()}</span>
             <span className="rc-topbar-current">{userName}</span>
           </div>
-          <nav className="rc-mobile-menu-items" aria-label="Workspace navigation">
-            {items.map((item) => {
+          <nav className="rc-mobile-menu-items" aria-label="More navigation">
+            {more.map((item) => {
               const Icon = item.icon;
               return (
                 <Button
@@ -89,7 +94,7 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
                 >
                   <Icon aria-hidden="true" />
                   <span>{item.label}</span>
-                  {item.id.includes("notifications") && unread > 0 && <span className="rc-nav-badge">{unread}</span>}
+                  {(badges[item.id] ?? 0) > 0 && <span className="rc-nav-badge">{badges[item.id]}</span>}
                 </Button>
               );
             })}
@@ -104,6 +109,8 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
         </main>
         <footer className="rc-workspace-footer"><span>ROLLCALL PRO</span><span>Signed in as {userName}</span></footer>
       </div>
+
+      <BottomNav role={role} section={section} items={items} badges={badges} moreOpen={menuOpen} onNavigate={navigateTo} onToggleMore={() => setMenuOpen((open) => !open)} />
     </div>
   );
 }
