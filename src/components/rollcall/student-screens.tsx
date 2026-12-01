@@ -30,7 +30,7 @@ export function StudentScreens({ section, onNavigate }: { section: string; onNav
     case "history":
       return <History />;
     case "student-profile":
-            return (
+      return (
         <>
           <StudentProfile />
           <ChangePasswordForm />
@@ -343,7 +343,7 @@ function MarkAttendance() {
         </select>
       </label>
       <p className="rc-muted-copy">
-        {selected.course_title} · {formatDate(selected.session_date)} · {windowText(selected)}
+        {selected.course_title} · {selected.venue ? `${selected.venue} · ` : ""}{formatDate(selected.session_date)} · {windowText(selected)}
       </p>
 
       {alreadySubmitted ? (
@@ -417,11 +417,11 @@ function History() {
     key: row.id,
     status: row.status,
     text: `${row.course_code} ${row.session_title}`,
-    cells: [`${row.course_code}`, row.session_title, formatDate(row.session_date), formatDateTime(row.submitted_at), <Pill key="s" status={row.status} />],
+    cells: [`${row.course_code}`, row.session_title, row.venue ?? "—", formatDate(row.session_date), formatDateTime(row.submitted_at), <Pill key="s" status={row.status} />],
   }));
   return (
     <RecordsBlock
-      columns={["Course", "Session", "Date", "Submitted", "Attendance status"]}
+      columns={["Course", "Session", "Venue", "Date", "Submitted", "Attendance status"]}
       rows={rows}
       loading={isLoading}
       error={error}
