@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/rollcall/brand";
 import { NAVIGATION, ROLE_LABELS, type Role, type Section } from "@/components/rollcall/model";
 import { ScreenView } from "@/components/rollcall/screen-view";
-
 import { InstallAppButton } from "@/components/rollcall/install-app-button";
 import { useUnreadCount } from "@/lib/notifications";
 
@@ -61,7 +60,7 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
       <div className="rc-workspace-main">
         <header className="rc-topbar">
           <Button type="button" variant="ghost" className="rc-mobile-menu-button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen((open) => !open)}>
-            {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+            {menuOpen ? <X className="rc-icon-swap" aria-hidden="true" /> : <Menu className="rc-icon-swap" aria-hidden="true" />}
           </Button>
           <div className="rc-topbar-title">
             <span className="rc-eyebrow">{ROLE_LABELS[role]}</span>
@@ -72,21 +71,33 @@ export function WorkspaceShell({ role, section, onSectionChange, userName, onSig
           <Button type="button" variant="ghost" className="rc-topbar-exit" onClick={onSignOut}>Sign out <LogOut aria-hidden="true" /></Button>
         </header>
 
-        {menuOpen && (
-          <div className="rc-mobile-menu">
-            <div className="rc-mobile-menu-role">
-              <span className="rc-eyebrow">{ROLE_LABELS[role].toUpperCase()}</span>
-              <span className="rc-topbar-current">{userName}</span>
-            </div>
-            <nav className="rc-mobile-menu-items" aria-label="Workspace navigation">
-              {items.map((item) => {
-                const Icon = item.icon;
-                return <Button key={item.id} type="button" variant="ghost" className={`rc-nav-item${section === item.id ? " is-active" : ""}`} onClick={() => navigateTo(item.id)}><Icon aria-hidden="true" /><span>{item.label}</span>{item.id.includes("notifications") && unread > 0 && <span className="rc-nav-badge">{unread}</span>}</Button>;
-              })}
-            </nav>
-            <Button type="button" variant="ghost" className="rc-back-button" onClick={onSignOut}><LogOut aria-hidden="true" /> Sign out</Button>
+        <div className={`rc-mobile-menu${menuOpen ? " is-open" : ""}`} aria-hidden={!menuOpen}>
+          <div className="rc-mobile-menu-role">
+            <span className="rc-eyebrow">{ROLE_LABELS[role].toUpperCase()}</span>
+            <span className="rc-topbar-current">{userName}</span>
           </div>
-        )}
+          <nav className="rc-mobile-menu-items" aria-label="Workspace navigation">
+            {items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant="ghost"
+                  className={`rc-nav-item${section === item.id ? " is-active" : ""}`}
+                  onClick={() => navigateTo(item.id)}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {item.id.includes("notifications") && unread > 0 && <span className="rc-nav-badge">{unread}</span>}
+                </Button>
+              );
+            })}
+          </nav>
+          <Button type="button" variant="ghost" className="rc-back-button" onClick={onSignOut}>
+            <LogOut aria-hidden="true" /> Sign out
+          </Button>
+        </div>
 
         <main className="rc-workspace-content">
           <ScreenView role={role} section={section} onNavigate={navigateTo} />
