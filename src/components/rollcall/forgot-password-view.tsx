@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Brand } from "@/components/rollcall/brand";
+import { PasswordInput } from "@/components/rollcall/password-input";
 import { stopRecovery } from "@/lib/recovery";
 import { isValidEmail, passwordProblem } from "@/lib/rollcall-validation";
 import { supabase } from "@/lib/supabase";
@@ -146,11 +147,11 @@ export function ForgotPasswordView() {
                 <>
                   <label className="rc-field" htmlFor="reset-password">
                     <span className="rc-label">NEW PASSWORD</span>
-                    <Input id="reset-password" type="password" className="rc-input" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+                    <PasswordInput id="reset-password" className="rc-input" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
                   </label>
                   <label className="rc-field" htmlFor="reset-confirm">
                     <span className="rc-label">CONFIRM NEW PASSWORD</span>
-                    <Input id="reset-confirm" type="password" className="rc-input" autoComplete="new-password" minLength={8} value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
+                    <PasswordInput id="reset-confirm" className="rc-input" autoComplete="new-password" minLength={8} value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
                   </label>
                 </>
               )}
