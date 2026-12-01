@@ -47,7 +47,10 @@ begin
         'select public.notify(gen_random_uuid(), ''account_updated'', ''t'')',
         'select public.log_activity(null, ''x'')',
         'select public.register_student(gen_random_uuid(), ''Test User'', ''T/1/1'', gen_random_uuid())',
-        'select public.generate_class_code()'
+        'select public.generate_class_code()',
+        'select public.auto_close_expired_sessions()',
+        'select public.finalize_session(gen_random_uuid(), true)',
+        'select public.purge_old_data()'
       ];
     begin
       foreach r in array array['anon', 'authenticated'] loop
