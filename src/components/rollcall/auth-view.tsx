@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Brand } from "@/components/rollcall/brand";
 import { InstallAppButton } from "@/components/rollcall/install-app-button";
+import { PasswordInput } from "@/components/rollcall/password-input";
 import { PrivacyNoticeDialog } from "@/components/rollcall/privacy-notice";
 import { ROLE_LABELS, type Role } from "@/components/rollcall/model";
 import { useAuth } from "@/lib/auth";
@@ -235,7 +236,11 @@ function Field({ label, name, type = "text", ...inputProps }: {
   return (
     <label className="rc-field" htmlFor={`auth-${name}`}>
       <span className="rc-label">{label}</span>
-      <Input id={`auth-${name}`} name={name} type={type} className="rc-input" {...inputProps} />
+            {type === "password" ? (
+        <PasswordInput id={`auth-${name}`} name={name} className="rc-input" {...inputProps} />
+      ) : (
+        <Input id={`auth-${name}`} name={name} type={type} className="rc-input" {...inputProps} />
+      )}
     </label>
   );
 }
