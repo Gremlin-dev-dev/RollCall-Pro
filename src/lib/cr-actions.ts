@@ -65,6 +65,7 @@ export function useUpdateSession() {
       p_ref_lng: v.lng,
       p_radius_m: v.radius,
       p_late_extension_minutes: v.lateMinutes,
+      p_venue: v.venue,
     });
     if (error) throw new Error(error.message);
   });
