@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 
@@ -106,9 +107,11 @@ export function RecordsBlock({
   );
 }
 
+
 export function Dialog({ title, eyebrow, onClose, children }: { title: string; eyebrow: string; onClose: () => void; children: ReactNode }) {
   const titleId = useId();
-  return (
+  // Rendered at the very top of the page (document.body), so it always sits above the bottom bar and the header.
+  return createPortal(
     <div
       className="rc-dialog-backdrop"
       role="presentation"
@@ -128,10 +131,10 @@ export function Dialog({ title, eyebrow, onClose, children }: { title: string; e
         </div>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
-
 
 export function FormField({ label, name, type = "text", defaultValue, required = true, min, max, placeholder }: {
   label: string; name: string; type?: string; defaultValue?: string; required?: boolean; min?: number; max?: number; placeholder?: string;
