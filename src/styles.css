@@ -458,3 +458,9 @@ html { scroll-behavior: smooth; }
   .rc-mobile-menu.is-open .rc-back-button { animation-delay: 0.28s; }
 }
 
+/* ---- Show / hide password ---- */
+.rc-password-field { position: relative; display: block; }
+.rc-password-field .rc-input { padding-right: 48px; }
+.rc-password-toggle { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 46px; height: 100%; padding: 0; border: 0; background: none; color: var(--rc-muted); cursor: pointer; transition: color 0.18s ease; }
+.rc-password-toggle:hover, .rc-password-toggle:focus-visible { color: var(--rc-ink); }
+.rc-password-toggle svg { width: 18px; height: 18px; }
