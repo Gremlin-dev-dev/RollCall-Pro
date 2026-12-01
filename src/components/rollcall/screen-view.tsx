@@ -12,7 +12,7 @@ export function ScreenView({ role, section, onNavigate }: Props) {
   const page = SECTION_COPY[section] ?? { title: "Workspace", description: "Current attendance workspace." };
 
   return (
-    <div className="rc-screen">
+        <div key={section} className="rc-screen">
       <div className="rc-page-heading">
         <div>
           <p className="rc-eyebrow">{ROLE_LABELS[role]}</p>
