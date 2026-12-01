@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/rollcall/password-input";
 import { useAuth } from "@/lib/auth";
 import { passwordProblem } from "@/lib/rollcall-validation";
 import { supabase } from "@/lib/supabase";
@@ -54,15 +54,15 @@ export function ChangePasswordForm() {
         <div className="rc-profile-grid">
           <label className="rc-field" htmlFor="current-password">
             <span className="rc-label">CURRENT PASSWORD</span>
-            <Input id="current-password" name="current" type="password" className="rc-input" autoComplete="current-password" required />
+           <PasswordInput id="current-password" name="current" className="rc-input" autoComplete="current-password" required />
           </label>
           <label className="rc-field" htmlFor="new-password">
             <span className="rc-label">NEW PASSWORD</span>
-            <Input id="new-password" name="next" type="password" className="rc-input" autoComplete="new-password" minLength={8} required />
+           <PasswordInput id="new-password" name="next" className="rc-input" autoComplete="new-password" minLength={8} required />
           </label>
           <label className="rc-field" htmlFor="confirm-password">
             <span className="rc-label">CONFIRM NEW PASSWORD</span>
-            <Input id="confirm-password" name="confirm" type="password" className="rc-input" autoComplete="new-password" minLength={8} required />
+           <PasswordInput id="confirm-password" name="confirm" className="rc-input" autoComplete="new-password" minLength={8} required />
           </label>
         </div>
         {message && (
