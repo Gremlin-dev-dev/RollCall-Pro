@@ -511,6 +511,12 @@ function toTimeInput(iso: string): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+/** "Week 3" -> "3". Older sessions with other titles give an empty box so the CR picks a week. */
+function weekOf(title: string | undefined): string {
+  const match = /^Week (\d{1,2})$/.exec(title ?? "");
+  return match?.[1] ?? "";
+}
+
 function SessionsScreen() {
   const sessions = useSessions();
   const courses = useCourses();
@@ -671,17 +677,19 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
     const lateMinutes = Number(extension);
     const radius = Number(formValue(data, "radius"));
     const method = formValue(data, "method");
+    const week = Number(formValue(data, "week"));
 
     if (!place) return setMessage("Capture your location first. It becomes the attendance reference point.");
     if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime()) || ends <= starts) return setMessage("The end time must be after the start time.");
     if (!isValidLateExtension(lateMinutes)) return setMessage("Choose a late attendance extension from 0 to 60 minutes.");
     if (!Number.isInteger(radius) || radius < 10 || radius > 1000) return setMessage("Enter a GPS radius between 10 and 1000 metres.");
     if (method !== "qr" && method !== "pin" && method !== "qr_pin") return setMessage("Choose an attendance method.");
+    if (!Number.isInteger(week) || week < 1 || week > 52) return setMessage("Enter the week number, from 1 to 52.");
 
     setMessage("");
     const payload = {
       courseId: formValue(data, "course"),
-      title: formValue(data, "title"),
+      title: `Week ${week}`,
       description: formValue(data, "description"),
       sessionDate: date,
       startsAt: starts.toISOString(),
@@ -713,7 +721,7 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
             ))}
           </select>
         </label>
-        <FormField label="SESSION TITLE" name="title" defaultValue={session?.title ?? ""} />
+        <FormField label="WEEK" name="week" type="number" min={1} max={52} placeholder="e.g. 3" defaultValue={weekOf(session?.title)} />
         <FormField label="SESSION DATE" name="date" type="date" defaultValue={session?.session_date ?? ""} />
         <div className="rc-dialog-two">
           <FormField label="START TIME" name="start" type="time" defaultValue={session ? toTimeInput(session.starts_at) : ""} />
