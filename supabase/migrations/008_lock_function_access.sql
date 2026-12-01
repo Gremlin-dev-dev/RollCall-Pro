@@ -1,12 +1,16 @@
 -- =====================================================================
--- RollCall Pro 008: SECURITY FIX. Lock down who may call each function.
--- Run in: SQL Editor. Safe to run more than once.
+-- RollCall Pro 008: lock down who may call each database function.
+-- Run in: Supabase SQL Editor. SAFE TO RE-RUN at any time.
 --
--- Why: Postgres gives EXECUTE on every new function to everyone (PUBLIC)
--- by default, and my earlier "default privileges" line could not undo that.
--- So anonymous visitors could call internal helpers such as notify(),
--- log_activity(), check_rate_limit() and lookup_class_by_code().
--- This removes that access, then grants back only what is needed.
+-- Why this exists: Postgres lets everyone run new functions by default.
+-- This removes that access, then grants back ONLY the functions the app
+-- calls from the browser (the allow-list below).
+--
+-- When you add a new function that the app must call from the browser:
+--   1) add its name to the allow-list below, and
+--   2) run this file again.
+-- Internal helpers (notify, log_activity, finalize_session, ...) must
+-- NOT be in the list.
 -- =====================================================================
 
 -- 1) Remove EXECUTE from everyone on every function in the public schema.
@@ -19,25 +23,40 @@ alter default privileges for role postgres in schema public revoke execute on fu
 -- 3) Edge Functions (service role) may call everything.
 grant execute on all functions in schema public to service_role;
 
--- 4) Signed-in clients: only the functions the app actually calls.
-grant execute on function public.my_role() to authenticated;
-grant execute on function public.is_admin() to authenticated;
-grant execute on function public.my_class_id() to authenticated;
-grant execute on function public.my_student_class_id() to authenticated;
-grant execute on function public.cr_can_see_student(uuid) to authenticated;
-grant execute on function public.is_my_cr(uuid) to authenticated;
+-- 4) Signed-in users: only the allow-list. Works for functions that exist
+--    at the moment this runs, so it never fails on a not-yet-created function.
+do $$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as signature
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any (array[
+        -- used inside security rules
+        'my_role', 'is_admin', 'my_class_id', 'my_student_class_id', 'cr_can_see_student', 'is_my_cr',
+        -- administrator
+        'review_cr_application', 'set_cr_account_status', 'admin_stats',
+        -- class representative
+        'create_class_group', 'regenerate_class_code', 'decide_membership',
+        'create_attendance_session', 'update_attendance_session', 'delete_attendance_session',
+        'open_session', 'close_session', 'decide_late_attendance', 'override_attendance', 'cr_stats',
+        'reapply_cr_application',
+        -- student
+        'submit_attendance', 'student_stats', 'student_course_summary',
+        -- everyone
+        'accept_privacy_notice'
+      ])
+  loop
+    execute format('grant execute on function %s to authenticated', r.signature);
+  end loop;
+end $$;
 
-grant execute on function public.review_cr_application(uuid, boolean, text) to authenticated;
-grant execute on function public.set_cr_account_status(uuid, public.account_status) to authenticated;
-grant execute on function public.create_class_group(text, text, text, text, text, text) to authenticated;
-grant execute on function public.regenerate_class_code() to authenticated;
-grant execute on function public.decide_membership(uuid, boolean) to authenticated;
-grant execute on function public.create_attendance_session(uuid, text, text, date, timestamptz, timestamptz, public.attendance_method, double precision, double precision, integer, integer, integer) to authenticated;
-grant execute on function public.open_session(uuid) to authenticated;
-grant execute on function public.close_session(uuid) to authenticated;
-grant execute on function public.decide_late_attendance(uuid, boolean) to authenticated;
-grant execute on function public.submit_attendance(uuid, text, text, double precision, double precision, double precision) to authenticated;
-grant execute on function public.admin_stats() to authenticated;
-grant execute on function public.cr_stats() to authenticated;
-grant execute on function public.student_stats() to authenticated;
-grant execute on function public.student_course_summary() to authenticated;
+-- Check: this lists what signed-in users can call. Expect 25 rows once all migrations are applied.
+select p.proname as callable_by_signed_in_users
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
+order by 1;
