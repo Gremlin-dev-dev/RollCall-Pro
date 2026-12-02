@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AuthView } from "@/components/rollcall/auth-view";
 import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
 import { ForgotPasswordView } from "@/components/rollcall/forgot-password-view";
+import { DeviceSetupView } from "@/components/rollcall/device-tools";
 import { PhotoSetupView } from "@/components/rollcall/photo-tools";
 import { PrivacyConsentView } from "@/components/rollcall/privacy-notice";
 import { ReapplyView } from "@/components/rollcall/reapply-view";
@@ -12,6 +13,7 @@ import { WorkspaceShell } from "@/components/rollcall/workspace-shell";
 import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
+import { useStudentDevices } from "@/lib/passkey";
 import { PRIVACY_VERSION } from "@/lib/privacy";
 import { registerServiceWorker } from "@/lib/pwa";
 import { useRecovering } from "@/lib/recovery";
@@ -38,6 +40,8 @@ function AppContent() {
   const recovering = useRecovering();
   const [authRole, setAuthRole] = useState<Role>("student");
   const [section, setSection] = useState<Section>("overview");
+  const [deviceSkipped, setDeviceSkipped] = useState(false);
+  const devices = useStudentDevices(auth.phase === "ready" && auth.account?.profile?.role === "student");
 
   async function signOut() {
     const accepted = await confirmAction({
@@ -93,6 +97,10 @@ function AppContent() {
 
   if (profile.consent_version !== PRIVACY_VERSION) {
     return <PrivacyConsentView onAccept={auth.recordConsent} onSignOut={() => void signOut()} />;
+  }
+
+  if (profile.role === "student" && profile.status === "active" && devices.isSuccess && devices.data.length === 0 && !deviceSkipped) {
+    return <DeviceSetupView onDone={() => void devices.refetch()} onSkip={() => setDeviceSkipped(true)} onSignOut={() => void signOut()} />;
   }
 
   if (profile.role === null) {
