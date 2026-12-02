@@ -96,3 +96,54 @@ export function useUpdateClass() {
     },
   );
 }
+
+
+
+
+
+
+export type DeviceRequest = {
+  id: string;
+  label: string | null;
+  created_at: string;
+  student_name: string;
+  matric_number: string | null;
+  photo_path: string | null;
+};
+
+/** Students asking to use a new phone, waiting for this CR. */
+export function useDeviceRequests() {
+  return useQuery({
+    queryKey: ["cr", "device-requests"],
+    queryFn: async (): Promise<DeviceRequest[]> => {
+      const { data, error } = await supabase
+        .from("student_devices")
+        .select("id, label, created_at, student:profiles!student_id(full_name, matric_number, photo_path)")
+        .eq("status", "pending")
+        .order("created_at");
+      if (error) throw new Error(error.message);
+      type Person = { full_name: string; matric_number: string | null; photo_path: string | null };
+      type Raw = { id: string; label: string | null; created_at: string; student: Person | Person[] | null };
+      return ((data ?? []) as unknown as Raw[]).map((row) => {
+        const person = Array.isArray(row.student) ? row.student[0] : row.student;
+        return {
+          id: row.id,
+          label: row.label,
+          created_at: row.created_at,
+          student_name: person?.full_name ?? "Unknown student",
+          matric_number: person?.matric_number ?? null,
+          photo_path: person?.photo_path ?? null,
+        };
+      });
+    },
+  });
+}
+
+export function useDecideDevice() {
+  return useCrAction(async (v: { id: string; approve: boolean }) => {
+    const { error } = await supabase.rpc("decide_device_change", { p_device_id: v.id, p_approve: v.approve });
+    if (error) throw new Error(error.message);
+  });
+}
+
+
