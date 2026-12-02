@@ -43,9 +43,9 @@ begin
         'create_class_group', 'regenerate_class_code', 'decide_membership',
         'create_attendance_session', 'update_attendance_session', 'delete_attendance_session',
         'open_session', 'close_session', 'decide_late_attendance', 'override_attendance', 'cr_stats',
-        'reapply_cr_application',
+                'reapply_cr_application', 'decide_device_change',
         -- student
-        'submit_attendance', 'student_stats', 'student_course_summary',
+                'student_stats', 'student_course_summary',
         -- everyone
                 'accept_privacy_notice',
         -- profile photos (also used by storage security rules)
