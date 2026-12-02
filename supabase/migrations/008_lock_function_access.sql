@@ -47,7 +47,9 @@ begin
         -- student
         'submit_attendance', 'student_stats', 'student_course_summary',
         -- everyone
-        'accept_privacy_notice'
+                'accept_privacy_notice',
+        -- profile photos (also used by storage security rules)
+        'set_my_photo', 'can_read_photo', 'can_upload_photo'
       ])
   loop
     execute format('grant execute on function %s to authenticated', r.signature);
