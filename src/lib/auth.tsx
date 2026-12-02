@@ -20,6 +20,7 @@ export type Profile = {
   academic_session: string | null;
   semester: string | null;
   consent_version: string | null;
+  photo_path: string | null;
 };
 
 export type CrApplication = {
@@ -73,8 +74,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const PROFILE_COLUMNS =
-  "id, role, status, full_name, email, matric_number, department, programme, level, academic_session, semester, consent_version";
-
+  "id, role, status, full_name, email, matric_number, department, programme, level, academic_session, semester, consent_version, photo_path";
 async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context;
   if (context instanceof Response) {
