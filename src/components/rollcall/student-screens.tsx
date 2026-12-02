@@ -35,6 +35,7 @@ export function StudentScreens({ section, onNavigate }: { section: string; onNav
     case "student-profile":
       return (
         <>
+          <PhotoSection />
           <StudentProfile />
           <ChangePasswordForm />
         </>
@@ -60,13 +61,17 @@ function StudentOverview({ onNavigate }: { onNavigate: (section: string) => void
   const stats = useStudentStats();
   const history = useHistory();
   const recent = (history.data ?? []).slice(0, 5);
+  const photoUrl = usePhotoUrl(profile?.photo_path);
 
   return (
     <>
       <div className="rc-identity-strip">
-        <div>
-          <span className="rc-eyebrow">STUDENT</span>
-          <strong>{profile?.full_name ?? "—"}</strong>
+        <div className="rc-identity-person">
+          <PhotoAvatar url={photoUrl} name={profile?.full_name ?? ""} size="md" />
+          <div>
+            <span className="rc-eyebrow">STUDENT</span>
+            <strong>{profile?.full_name ?? "—"}</strong>
+          </div>
         </div>
         <div>
           <span className="rc-eyebrow">MATRIC NUMBER</span>
