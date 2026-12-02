@@ -531,3 +531,18 @@ html { scroll-behavior: smooth; }
   }
   .rc-menu-scrim.is-open { opacity: 1; visibility: visible; transition: opacity 0.22s ease, visibility 0s; }
 }
+
+
+/* ---- Profile photos ---- */
+.rc-avatar { display: inline-grid; flex: 0 0 auto; place-items: center; padding: 0; overflow: hidden; border: 1px solid var(--rc-line); background: var(--rc-field); color: var(--rc-muted); font: 600 14px/1 var(--font-mono); }
+.rc-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+button.rc-avatar { cursor: pointer; }
+.rc-avatar-sm { width: 40px; height: 40px; }
+.rc-avatar-md { width: 52px; height: 52px; }
+.rc-avatar-lg { width: 120px; height: 120px; font-size: 28px; }
+.rc-photo-large { display: block; width: 100%; max-height: 60vh; object-fit: contain; background: var(--rc-field); }
+.rc-photo-row { display: flex; align-items: center; gap: 18px; margin: 14px 0; }
+.rc-photo-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.rc-file-button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rc-identity-person { display: flex; align-items: center; gap: 12px; }
+.rc-identity-person > div { display: grid; gap: 4px; }
