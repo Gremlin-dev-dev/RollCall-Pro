@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, CalendarDays, ClipboardList, MapPin, QrCode } fro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChangePasswordForm } from "@/components/rollcall/change-password";
+import { DeviceSection } from "@/components/rollcall/device-tools";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { PhotoAvatar } from "@/components/rollcall/photo-avatar";
 import { PhotoSection } from "@/components/rollcall/photo-tools";
@@ -11,6 +12,7 @@ import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
+import { getPasskeyAssertion } from "@/lib/passkey";
 import { usePhotoUrl } from "@/lib/photo";
 import {
   useHistory,
@@ -36,6 +38,7 @@ export function StudentScreens({ section, onNavigate }: { section: string; onNav
       return (
         <>
           <PhotoSection />
+          <DeviceSection />
           <StudentProfile />
           <ChangePasswordForm />
         </>
@@ -294,10 +297,13 @@ function MarkAttendance() {
     });
     if (!accepted) return;
     try {
+      setStage("Verifying your device…");
+      const assertion = await getPasskeyAssertion();
       setStage("Getting your location…");
       const position = await getPosition();
       setStage("Submitting…");
       const result = await submit.mutateAsync({
+        assertion,
         sessionId: selected.id,
         pin: needsPin ? pin.trim() : "",
         qrToken: needsQr ? qrToken : "",
