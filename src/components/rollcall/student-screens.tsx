@@ -5,10 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChangePasswordForm } from "@/components/rollcall/change-password";
 import { EmptyState } from "@/components/rollcall/empty-state";
+import { PhotoAvatar } from "@/components/rollcall/photo-avatar";
+import { PhotoSection } from "@/components/rollcall/photo-tools";
 import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
+import { usePhotoUrl } from "@/lib/photo";
 import {
   useHistory,
   useOpenSessions,
