@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AuthView } from "@/components/rollcall/auth-view";
 import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
 import { ForgotPasswordView } from "@/components/rollcall/forgot-password-view";
+import { PhotoSetupView } from "@/components/rollcall/photo-tools";
 import { PrivacyConsentView } from "@/components/rollcall/privacy-notice";
 import { ReapplyView } from "@/components/rollcall/reapply-view";
 import { StatusView } from "@/components/rollcall/status-view";
@@ -110,6 +111,19 @@ function AppContent() {
     );
   }
 
+    if (profile.role === "student" && profile.status === "active" && !profile.photo_path) {
+    return (
+      <PhotoSetupView
+        profile={profile}
+        eyebrow="WELCOME"
+        title="Add your profile photo."
+        body="Your class representative needs to recognise you before they can verify your account."
+        onSaved={() => void auth.refresh()}
+        onSignOut={() => void signOut()}
+      />
+    );
+  }
+
   if (profile.status === "suspended") {
     return (
       <StatusView
@@ -134,12 +148,13 @@ function AppContent() {
       );
     }
     if (!membership || membership.status === "pending") {
-      return (
-        <StatusView
+            return (
+        <PhotoSetupView
+          profile={profile}
           eyebrow="REGISTRATION"
-          title="Awaiting verification."
-          body="Your class representative needs to verify your registration before you can use the student workspace."
-          onRefresh={() => void auth.refresh()}
+          title="Registration not verified."
+          body="Your class representative did not verify your registration. If your photo was unclear, upload a better one so they can review you again."
+          onSaved={() => void auth.refresh()}
           onSignOut={() => void signOut()}
         />
       );
