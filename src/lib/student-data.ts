@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { submitAttendance } from "@/lib/passkey";
 import { supabase } from "@/lib/supabase";
 
 type Maybe<T> = T | T[] | null | undefined;
@@ -143,18 +144,7 @@ export function useHistory() {
 export function useSubmitAttendance() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { sessionId: string; pin: string; qrToken: string; lat: number; lng: number; accuracy: number }): Promise<SubmitResult> => {
-      const { data, error } = await supabase.rpc("submit_attendance", {
-        p_session_id: v.sessionId,
-        p_pin: v.pin || null,
-        p_qr_token: v.qrToken || null,
-        p_lat: v.lat,
-        p_lng: v.lng,
-        p_accuracy: v.accuracy,
-      });
-      if (error) throw new Error(error.message);
-      return data as SubmitResult;
-    },
+    mutationFn: (v: { assertion: unknown; sessionId: string; pin: string; qrToken: string; lat: number; lng: number; accuracy: number }): Promise<SubmitResult> => submitAttendance(v),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: KEY });
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
