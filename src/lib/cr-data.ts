@@ -39,6 +39,7 @@ export type MyClass = {
 export type ClassStudent = {
   id: string;
   student_id: string;
+  photo_path: string | null;
   status: "pending" | "verified" | "rejected";
   created_at: string;
   full_name: string;
@@ -123,14 +124,15 @@ export function useClassStudents() {
     queryFn: async (): Promise<ClassStudent[]> => {
       const { data, error } = await supabase
         .from("student_memberships")
-        .select("id, student_id, status, created_at, student:profiles!student_id(full_name, matric_number)")
+        .select("id, student_id, status, created_at, student:profiles!student_id(full_name, matric_number, photo_path)")
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      type Raw = Omit<ClassStudent, "full_name" | "matric_number"> & { student: Maybe<{ full_name: string; matric_number: string | null }> };
+      type Raw = Omit<ClassStudent, "full_name" | "matric_number" | "photo_path"> & { student: Maybe<{ full_name: string; matric_number: string | null; photo_path: string | null }> };
       return ((data ?? []) as unknown as Raw[]).map(({ student, ...row }) => ({
         ...row,
         full_name: one(student)?.full_name ?? "Unknown student",
         matric_number: one(student)?.matric_number ?? null,
+        photo_path: one(student)?.photo_path ?? null,
       }));
     },
   });
