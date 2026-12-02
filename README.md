@@ -31,10 +31,11 @@ A university attendance management system. Class representatives open attendance
 
 **Class representative (CR)**
 - Manage one class group: edit its details, copy or regenerate the registration code
-- Verify or reject student registrations
+- Verify or reject student registrations (each student's profile photo is shown)
+- Approve or reject a student's request to switch to a new phone
 - Reset a student's forgotten password (shows a temporary password once)
 - Create, edit, archive, and restore courses
-- Create attendance sessions (QR, PIN, or both, GPS radius, late window of 0 to 60 minutes)
+- Create attendance sessions for a week and venue (QR, PIN, or both, GPS radius, late window of 0 to 60 minutes)
 - Edit or delete a session that has not opened yet
 - Open sessions by hand; sessions **close automatically** when their window ends
 - See each session's attendance and **change a student's status** with a required reason (for example when a phone failed)
@@ -45,12 +46,13 @@ A university attendance management system. Class representatives open attendance
 
 **Student**
 - Register with full name, matric number, and the class registration code
+- Upload a profile photo, and register their phone as their attendance device (passkey)
 - Sign in with matric number and password
-- View courses, mark attendance (QR scan or PIN, plus a GPS check), see attendance history and rate
+- View courses, mark attendance (QR scan or PIN, a passkey check on their registered phone, plus a GPS check), see attendance history and rate
 - Change their own password
 
 **Everyone**
-- Install as an app on a phone or computer (PWA)
+- Install as an app on a phone or computer (PWA), with a bottom navigation bar on phones
 - Notifications inside the app with an unread count
 - A privacy notice that must be accepted once
 - Confirmation dialogs before important actions, and smooth animations
@@ -74,13 +76,15 @@ A university attendance management system. Class representatives open attendance
 - **Function access is locked down.** Only an allow-list of functions can be called from the browser. Internal helpers cannot (see `008`).
 - **Matric-number sign-in** goes through Edge Functions. Each student gets a hidden internal email. Every sign-in failure shows the same message, so matric numbers cannot be discovered.
 - **Attendance is checked on the server:** PIN or QR, time window, GPS accuracy, distance from the class location, and one submission per student per session. The phone never decides.
+- **Device binding:** each student registers their phone as a passkey. Attendance can only be submitted through the `passkey` Edge Function, which first checks the phone's fingerprint, face unlock, PIN or pattern. A new phone needs the CR's approval.
+- **Profile photos** live in a private storage bucket. Only the student, their CR, and the administrator can see a photo.
 - **Rate limiting** protects registration, sign-in, and password resets.
 
 ### Database tables
 
 | Table | Purpose |
 |---|---|
-| `profiles` | Every account: role, status, name, matric number, privacy consent |
+| `profiles` | Every account: role, status, name, matric number, privacy consent, profile photo |
 | `cr_applications` | CR applications and their review result |
 | `class_groups` | One class per CR |
 | `class_codes` | The registration code (the hash is never readable by the app) |
@@ -93,6 +97,8 @@ A university attendance management system. Class representatives open attendance
 | `notifications` | Messages shown inside the app |
 | `activity_logs` | What happened and who did it (admin only) |
 | `rate_limit_events` | Rate limiting counters (internal) |
+| `student_devices` | Each student's registered phone (passkey) and device change requests |
+| `webauthn_challenges` | One-time device check challenges (internal) |
 
 ## Project structure
 
@@ -149,11 +155,14 @@ In the Supabase Dashboard open **SQL Editor**. Run the files in `supabase/migrat
 | 011 | `011_cr_tools.sql` | Manual attendance fix, edit session, delete session | Once |
 | 012 | `012_privacy_and_reapply.sql` | Privacy consent, CR reapply, data cleanup function | Once |
 | 013 | `013_schedule_purge.sql` | Runs the daily data cleanup (pg_cron) | Once |
+| 014 | `014_session_venue.sql` | Venue for sessions (for example LT3) | Once |
+| 015 | `015_profile_photos.sql` | Profile photos: private storage bucket, rules, CR can only verify students with a photo | Once |
+| 016 | `016_device_binding.sql` | Passkey device binding and device change approvals. Closes the old direct attendance route | Once |
 
 Notes:
 - **Editing class details has no SQL file.** It uses permissions from `003`.
 - If `010` fails on its first line, enable **pg_cron** in **Database > Extensions** and run it again.
-- After the last file, run `008` once more. It ends by listing what signed-in users can call. You should see **25 rows**.
+- After the last file, run `008` once more. It ends by listing what signed-in users can call. You should see **28 rows**.
 
 ### Step 3. Turn off public sign-up
 In Supabase **Authentication** settings, turn **off** "Allow new users to sign up". Every account is created by Edge Functions, so nobody can sign up directly.
@@ -209,6 +218,7 @@ Free sender addresses (such as Gmail) can land in spam. For dependable delivery,
 | `student-register` | Student registration | Supabase CLI |
 | `student-login` | Matric-number sign-in | Supabase CLI |
 | `reset-student-password` | CR resets a student's password | CLI **or** dashboard editor |
+| `passkey` | Device binding: registers a student's phone, checks it, and records attendance | CLI **or** dashboard editor |
 
 The first three share code in `supabase/functions/_shared/common.ts`, so use the CLI:
 ```sh
@@ -218,12 +228,15 @@ npx supabase functions deploy cr-register --no-verify-jwt --use-api
 npx supabase functions deploy student-register --no-verify-jwt --use-api
 npx supabase functions deploy student-login --no-verify-jwt --use-api
 npx supabase functions deploy reset-student-password --no-verify-jwt --use-api
+npx supabase functions deploy passkey --no-verify-jwt --use-api
 ```
 - `--use-api` means Docker is not needed.
 - If the CLI asks "Deploy 1 function?", use the **keyboard**: Left arrow to pick Yes, then Enter. Clicking does nothing.
-- **Verify JWT is switched off** on all four. They check the caller themselves and are rate-limited.
+- **Verify JWT is switched off** on all five. They check the caller themselves and are rate-limited.
 
-**Deploying `reset-student-password` from the dashboard instead:** it is a single file with no shared imports. Go to **Edge Functions > Deploy a new function > Via Editor**, name it exactly `reset-student-password`, paste the contents of `supabase/functions/reset-student-password/index.ts`, deploy, then switch **Verify JWT** off in the function settings.
+**Deploying `reset-student-password` or `passkey` from the dashboard instead:** each is a single file with no shared imports. Go to **Edge Functions > Deploy a new function > Via Editor**, name it exactly `reset-student-password` (or `passkey`), paste the contents of its `index.ts`, deploy, then switch **Verify JWT** off in the function settings.
+
+**About `passkey`:** passkeys are tied to the web address. It uses `rollcallpro.vercel.app` by default. If you move to another domain, set the secrets `PASSKEY_RP_ID` (for example `app.yourschool.edu.ng`) and `PASSKEY_ORIGIN` (for example `https://app.yourschool.edu.ng`), and students must register their phones again. Passkeys do not work on Vercel preview links.
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are provided to Edge Functions automatically.
 
@@ -270,7 +283,7 @@ The camera (QR scanning) and location only work on `https` pages or `localhost`.
 ### Changing the database
 1. Create a **new** file in `supabase/migrations/` with the next number, for example `014_short_description.sql`. Never edit an old file that has already been run.
 2. Run it in the SQL Editor.
-3. **If you added a function the app calls from the browser:** add its name to the allow-list in `008_lock_function_access.sql` and run `008` again. Without this, the app gets "permission denied".
+3. **If you added a function the app calls from the browser:** (never add `submit_attendance`, because attendance must go through the `passkey` function) add its name to the allow-list in `008_lock_function_access.sql` and run `008` again. Without this, the app gets "permission denied".
 4. **If you added an internal function** (only other functions or the database use it): do not add it to the allow-list. Add it to the checks in `007`.
 5. Run `007` to confirm everything is still locked down.
 
@@ -316,7 +329,8 @@ To bring it back, run `010` or `013` again.
 
 - Everyone accepts the privacy notice once (new users at sign-up, existing users at their next sign-in).
 - What is stored: name, matric number (CRs also give an email), class membership, attendance records, GPS coordinates at the moment attendance is submitted, and activity logs.
-- The camera is used only on the device to scan the QR code. Nothing is recorded or uploaded.
+- The camera scans the QR code on the device and nothing is recorded. It is also used if a student takes their profile photo, and only that one photo is uploaded.
+- Students also upload a profile photo. It is kept while they are in the class and deleted on request.
 - Retention: GPS coordinates 12 months, activity logs 24 months. Change the numbers in `purge_old_data()` in `012_privacy_and_reapply.sql`, then run that function definition again.
 - Have someone qualified review the notice for your institution before launch.
 
@@ -346,6 +360,9 @@ Rules to keep:
 | Page says "Backend not configured" | `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is missing. Add them in Vercel and redeploy. |
 | Everyone suddenly sees "We could not load your account" | A database file was not run (for example `012`, which adds the privacy columns). Run the missing file. |
 | QR scanning or location does not work | They need `https` or `localhost`, and the browser permission must be allowed. |
+| Attendance says "This device is not registered yet" | The student has not set up a device. Open **Profile > Attendance device** and tap **Set up this device**. |
+| Passkey setup says it is not available | The phone needs a screen lock (fingerprint, face, PIN or pattern). Use the live `https` address, not a preview link. Check **Edge Functions > passkey > Logs**. |
+| Students cannot use their device after a domain change | Passkeys are tied to the address. Set `PASSKEY_RP_ID` and `PASSKEY_ORIGIN`, deploy `passkey` again, and have students register their phones again. |
 | Sessions do not close by themselves | Check the job exists and is active: `select * from cron.job;`. Run `010` again. |
 | A UI change does not show after deploy | Wait for Vercel to finish, then close and reopen the page. |
 | `npm run lint` shows only "fast refresh" warnings in `components/ui` | Harmless. They come from the stock UI components. |
@@ -353,10 +370,9 @@ Rules to keep:
 ## Known limitations and roadmap
 
 - **Students can sign in only with matric number**, and have no email, so they cannot reset a password themselves. A CR resets it for them.
-- **Friends can mark attendance for each other** if one of them is in class and shares the PIN or QR. Planned protections:
-  - a QR code that changes every 30 seconds
-  - one registered device per student
-  - passkeys (fingerprint or face unlock on the phone) or face verification
+- **Device binding is in place.** A friend cannot mark attendance for a student, because attendance needs that student's registered phone and its fingerprint, face unlock, PIN or pattern. Gaps that remain: a student at home with their own phone could still fake the GPS location if a friend sends them the QR or PIN. A face check at check-in (with liveness detection) is planned, after a legal review and a decision about cost.
+- Rotating QR codes were considered and dropped, because most lecture halls have no projector and shared codes would expire in WhatsApp.
+- Phones without a screen lock cannot create a passkey. The CR's manual attendance fix is the fallback.
 - GPS checks can be faked by a determined user with a modified device. The PIN or QR plus the radius check make it hard, not impossible.
 - CR email addresses are not verified at sign-up. Admin approval is the safeguard.
 - Long lists load all rows at once. Pagination is planned for big classes.
