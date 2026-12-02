@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { EditClassButton } from "@/components/rollcall/class-edit";
+import { DeviceRequests } from "@/components/rollcall/device-requests";
 import { PhotoAvatar } from "@/components/rollcall/photo-avatar";
 import { Dialog, FormField, Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { SessionAttendanceDialog } from "@/components/rollcall/session-attendance";
@@ -257,6 +258,7 @@ function MyClassScreen() {
         </section>
       </div>
       <FormMessage text={open ? "" : message} />
+      <DeviceRequests />
       {open && (
         <Dialog title="Create class group" eyebrow="YOUR CLASS" onClose={() => setOpen(false)}>
           <form className="rc-dialog-form" onSubmit={submit}>
