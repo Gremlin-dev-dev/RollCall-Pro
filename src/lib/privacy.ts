@@ -1,5 +1,5 @@
 /** Bump this when the notice changes: everyone is asked to accept the new version once. */
-export const PRIVACY_VERSION = "2026-11";
+export const PRIVACY_VERSION = "2026-12";
 
 /** Replace with a real contact, for example an email address. */
 export const PRIVACY_CONTACT = "the platform administrator";
@@ -18,11 +18,12 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "Your class membership and attendance records: which sessions you attended, when you submitted, and your status.",
       "Your device location (latitude, longitude and accuracy) at the moment you submit attendance. For class representatives, location is collected when they create or edit a session, as the class reference point.",
       "Logs of key actions, such as approvals, verifications and attendance changes.",
+      "Students upload a profile photo so their class representative can recognise them when verifying their account.",
     ],
   },
   {
     heading: "Camera",
-    paragraphs: ["The camera is used only on your device to scan the attendance QR code. Images and video are not recorded, uploaded or stored."],
+    paragraphs: ["The camera is used on your device to scan the attendance QR code, and nothing is recorded while scanning. If you choose to take your profile photo with the camera, only that one photo is uploaded."],
   },
   {
     heading: "Why we use it",
@@ -31,7 +32,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     heading: "Who can see it",
     paragraphs: [
-      "Your class representative sees your name, matric number and attendance for their class. The platform administrator can see platform records and activity logs. Other students cannot see your information.",
+      "Your class representative sees your name, matric number, profile photo and attendance for their class. The platform administrator can see platform records and activity logs. Other students cannot see your information.",
       "We use Supabase (database and sign-in) and Vercel (hosting) to run the service.",
     ],
   },
@@ -39,7 +40,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     heading: "How long we keep it",
     paragraphs: [
       "Location coordinates on attendance records are deleted automatically after 12 months. Activity logs are deleted after 24 months.",
-      "Attendance records and your account are kept while you remain in the class, and can be deleted on request.",
+      "Attendance records, your profile photo and your account are kept while you remain in the class, and can be deleted on request.",
     ],
   },
   {
