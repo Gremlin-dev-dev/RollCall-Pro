@@ -50,7 +50,8 @@ begin
         'select public.generate_class_code()',
         'select public.auto_close_expired_sessions()',
         'select public.finalize_session(gen_random_uuid(), true)',
-        'select public.purge_old_data()'
+        'select public.purge_old_data()',
+        'select public.submit_attendance_for(gen_random_uuid(), gen_random_uuid(), null, null, 0, 0, 0)'
       ];
     begin
       foreach r in array array['anon', 'authenticated'] loop
@@ -142,6 +143,48 @@ begin
     end;
     reset role;
     report := report || format(E'%s: student cannot approve CR applications\n', outcome);
+
+    begin
+      set local role authenticated;
+      perform public.submit_attendance(gen_random_uuid(), null, null, 0, 0, 0);
+      outcome := 'FAIL';
+    exception when insufficient_privilege then outcome := 'PASS';
+    end;
+    reset role;
+    report := report || format(E'%s: student cannot skip the device check (direct attendance is closed)\n', outcome);
+
+    begin
+      set local role authenticated;
+      perform public_key from public.student_devices limit 1;
+      outcome := 'FAIL';
+    exception when insufficient_privilege then outcome := 'PASS';
+    end;
+    reset role;
+    report := report || format(E'%s: student cannot read device keys\n', outcome);
+
+    begin
+      set local role authenticated;
+      insert into public.student_devices (student_id, credential_id, public_key, status)
+      values (v_student, 'test-credential', 'test-key', 'active');
+      outcome := 'FAIL';
+    exception when insufficient_privilege then outcome := 'PASS';
+    end;
+    reset role;
+    report := report || format(E'%s: student cannot register a device directly\n', outcome);
+
+    begin
+      set local role authenticated;
+      perform 1 from public.webauthn_challenges limit 1;
+      outcome := 'FAIL';
+    exception when insufficient_privilege then outcome := 'PASS';
+    end;
+    reset role;
+    report := report || format(E'%s: student cannot read device challenges\n', outcome);
+
+    set local role authenticated;
+    select count(*) into n from public.student_devices where student_id <> v_student;
+    reset role;
+    report := report || format(E'%s: student sees no other students devices (%s rows)\n', case when n = 0 then 'PASS' else 'FAIL' end, n);
   end if;
 
   -- ---- class representative ----
