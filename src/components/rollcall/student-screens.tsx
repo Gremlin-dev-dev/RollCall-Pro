@@ -4,12 +4,14 @@ import { ArrowRight, BookOpen, CalendarDays, ClipboardList, MapPin, QrCode } fro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChangePasswordForm } from "@/components/rollcall/change-password";
+import { AttendanceResultCard, SessionCheckinCard } from "@/components/rollcall/checkin-card";
 import { DeviceSection } from "@/components/rollcall/device-tools";
 import { EmptyState } from "@/components/rollcall/empty-state";
 import { PhotoAvatar } from "@/components/rollcall/photo-avatar";
 import { PhotoSection } from "@/components/rollcall/photo-tools";
 import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
+import { sessionTiming, useLiveDistance, useNow } from "@/lib/checkin";
 import { useConfirm } from "@/lib/confirm";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { getPasskeyAssertion } from "@/lib/passkey";
@@ -21,7 +23,6 @@ import {
   useStudentCourses,
   useStudentStats,
   useSubmitAttendance,
-  type OpenSession,
 } from "@/lib/student-data";
 
 export function StudentScreens({ section, onNavigate }: { section: string; onNavigate: (section: string) => void }) {
@@ -234,12 +235,6 @@ function QrScanner({ onResult, onClose }: { onResult: (text: string) => void; on
   );
 }
 
-function windowText(session: OpenSession): string {
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  const late = session.late_extension_minutes > 0 ? ` · late submissions allowed for ${session.late_extension_minutes} min after` : "";
-  return `${time(session.starts_at)}–${time(session.ends_at)}${late}`;
-}
-
 function MarkAttendance() {
   const sessions = useOpenSessions();
   const history = useHistory();
@@ -255,7 +250,11 @@ function MarkAttendance() {
 
   const open = useMemo(() => sessions.data ?? [], [sessions.data]);
   const selected = open.find((session) => session.id === selectedId) ?? open[0] ?? null;
-  const alreadySubmitted = Boolean(selected && (history.data ?? []).some((row) => row.session_id === selected.id && row.submitted_at));
+  const submittedRow = selected ? (history.data ?? []).find((row) => row.session_id === selected.id && row.submitted_at) : undefined;
+  const alreadySubmitted = Boolean(submittedRow);
+  const now = useNow(30_000);
+  const live = useLiveDistance(selected?.id ?? null);
+  const timing = selected ? sessionTiming(selected, now) : null;
   const needsPin = selected ? selected.method !== "qr" : false;
   const needsQr = selected ? selected.method !== "pin" : false;
 
@@ -356,12 +355,10 @@ function MarkAttendance() {
           ))}
         </select>
       </label>
-      <p className="rc-muted-copy">
-        {selected.course_title} · {selected.venue ? `${selected.venue} · ` : ""}{formatDate(selected.session_date)} · {windowText(selected)}
-      </p>
+      <SessionCheckinCard session={selected} live={live} now={now} />
 
       {alreadySubmitted ? (
-        <Notice tone="success" text="You have already submitted attendance for this session." />
+        submittedRow ? <AttendanceResultCard submittedAt={submittedRow.submitted_at} status={submittedRow.status} distance={live.distance} far={live.far} /> : null
       ) : (
         <>
           {needsQr && (
@@ -383,7 +380,7 @@ function MarkAttendance() {
                 <Input id="attendance-pin" className="rc-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} placeholder="6 digits" />
               </label>
             )}
-            <Button type="button" className="rc-button rc-button-primary" disabled={Boolean(stage) || submit.isPending} onClick={() => void send()}>
+            <Button type="button" className="rc-button rc-button-primary" disabled={Boolean(stage) || submit.isPending || timing?.phase === "before" || timing?.phase === "over"} onClick={() => void send()}>
               {stage || "Submit attendance"}
             </Button>
           </div>
@@ -391,7 +388,7 @@ function MarkAttendance() {
       )}
       <Notice text={message} tone={success ? "success" : "error"} />
       <div className="rc-data-disclaimer">
-        <MapPin aria-hidden="true" /> Your location is checked once, when you press Submit, and is compared with the class location on the server.
+        <MapPin aria-hidden="true" /> Your location is used while this screen is open to show your distance, and again when you press Submit. Only the Submit location is saved.
       </div>
     </section>
   );
