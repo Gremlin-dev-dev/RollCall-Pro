@@ -12,6 +12,7 @@ import { PhotoSection } from "@/components/rollcall/photo-tools";
 import { Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { useAuth } from "@/lib/auth";
 import { sessionTiming, useLiveDistance, useNow } from "@/lib/checkin";
+import { clearCheckinLink, peekCheckinLink } from "@/lib/deeplink";
 import { useConfirm } from "@/lib/confirm";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { getPasskeyAssertion } from "@/lib/passkey";
@@ -240,8 +241,11 @@ function MarkAttendance() {
   const history = useHistory();
   const submit = useSubmitAttendance();
   const confirmAction = useConfirm();
-  const [selectedId, setSelectedId] = useState("");
-  const [pin, setPin] = useState("");
+  const [selectedId, setSelectedId] = useState(() => peekCheckinLink()?.session ?? "");
+  const [pin, setPin] = useState(() => peekCheckinLink()?.pin ?? "");
+  useEffect(() => {
+    clearCheckinLink();
+  }, []);
   const [qrToken, setQrToken] = useState("");
   const [scanning, setScanning] = useState(false);
   const [stage, setStage] = useState("");
