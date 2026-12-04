@@ -1,5 +1,5 @@
 /** Bump this when the notice changes: everyone is asked to accept the new version once. */
-export const PRIVACY_VERSION = "2026-12";
+export const PRIVACY_VERSION = "2026-12-03";
 
 /** Replace with a real contact, for example an email address. */
 export const PRIVACY_CONTACT = "the platform administrator";
@@ -16,7 +16,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       "Your full name and matric number (class representatives give an official ID and an email address).",
       "Your class membership and attendance records: which sessions you attended, when you submitted, and your status.",
-      "Your device location (latitude, longitude and accuracy) at the moment you submit attendance. For class representatives, location is collected when they create or edit a session, as the class reference point.",
+      "Your device location (latitude, longitude and accuracy) at the moment you submit attendance, and briefly while an open session is on screen so we can show your distance from the venue (those checks are not saved). For class., location is collected when they create or edit a session, as the class reference point.",
       "Logs of key actions, such as approvals, verifications and attendance changes.",
       "Students upload a profile photo so their class representative can recognise them when verifying their account.",
     ],
