@@ -546,3 +546,26 @@ button.rc-avatar { cursor: pointer; }
 .rc-file-button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .rc-identity-person { display: flex; align-items: center; gap: 12px; }
 .rc-identity-person > div { display: grid; gap: 4px; }
+
+
+
+/* ---- Live check-in card ---- */
+.rc-checkin { display: grid; gap: 10px; margin: 14px 0; padding: 16px; border: 1px solid var(--rc-line); background: var(--rc-surface); }
+.rc-checkin-course { margin: 4px 0 0; font-size: 26px; line-height: 1.1; }
+.rc-checkin-venue { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.rc-checkin-venue svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.rc-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--rc-line); background: var(--rc-field); color: var(--rc-ink); font-size: 13px; line-height: 1.2; }
+.rc-chip svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.rc-chip-solid { border-color: var(--rc-ink); background: var(--rc-ink); color: #fff; }
+.rc-chip-ok { border-color: #8fd0ad; background: #e8f6ee; color: #14633b; }
+.rc-chip-warn { border-color: #e6c27a; background: #fdf3dc; color: #8a5a00; }
+.rc-chip-bad { border-color: #e3a29a; background: #fbe9e6; color: #a1281b; }
+.rc-chip-info { border-color: #a9c4ee; background: #eaf1fc; color: #1d4f9c; }
+.rc-chip-muted { color: var(--rc-muted); }
+.rc-checkin-result { display: flex; align-items: center; gap: 14px; margin: 14px 0; padding: 16px; border: 1px solid #8fd0ad; background: #e8f6ee; }
+.rc-checkin-result > div { flex: 1; min-width: 0; }
+.rc-checkin-result h3 { margin: 0 0 2px; font-size: 17px; }
+.rc-checkin-result .rc-muted-copy { margin: 0; }
+.rc-checkin-result-icon { display: grid; flex: 0 0 auto; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #14633b; color: #fff; }
+.rc-checkin-result-icon svg { width: 22px; height: 22px; }
