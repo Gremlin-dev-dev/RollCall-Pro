@@ -45,6 +45,8 @@ export type OpenSession = {
   method: "qr" | "pin" | "qr_pin";
   late_extension_minutes: number;
   venue: string | null;
+  radius_m: number;
+  max_accuracy_m: number;
 };
 
 export type HistoryRow = {
@@ -99,8 +101,7 @@ export function useStudentCourses() {
   });
 }
 
-const SESSION_COLUMNS = "id, course_code, course_title, title, description, session_date, starts_at, ends_at, method, late_extension_minutes, status, venue";
-
+const SESSION_COLUMNS = "id, course_code, course_title, title, description, session_date, starts_at, ends_at, method, late_extension_minutes, status, venue, radius_m, max_accuracy_m";
 export function useOpenSessions() {
   return useQuery({
     queryKey: [...KEY, "open-sessions"],
