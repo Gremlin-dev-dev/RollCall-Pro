@@ -489,6 +489,7 @@ function StudentsScreen() {
   return (
     <>
       <FormMessage text={issued ? "" : message} />
+            <DeviceRequests />
       <RecordsBlock
         columns={["Photo", "Student name", "Matric number", "Registration date", "Verification status", "Actions"]}
         rows={rows}
