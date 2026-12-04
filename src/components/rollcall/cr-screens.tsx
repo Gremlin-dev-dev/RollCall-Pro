@@ -10,6 +10,7 @@ import { DeviceRequests } from "@/components/rollcall/device-requests";
 import { PhotoAvatar } from "@/components/rollcall/photo-avatar";
 import { Dialog, FormField, Pill, RecordsBlock, type Row } from "@/components/rollcall/records-ui";
 import { SessionAttendanceDialog } from "@/components/rollcall/session-attendance";
+import { ShareSessionDialog } from "@/components/rollcall/share-session";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { useDeleteSession, useUpdateSession } from "@/lib/cr-actions";
@@ -286,121 +287,6 @@ function MyClassScreen() {
 
 /* ---------- Students ---------- */
 
-/* 
-
-function StudentsScreen() {
-  const { data, isLoading, error } = useClassStudents();
-  const decide = useDecideMembership();
-  const reset = useResetStudentPassword();
-  const confirmAction = useConfirm();
-  const [message, setMessage] = useState("");
-  const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  async function act(id: string, verify: boolean) {
-    const name = data?.find((student) => student.id === id)?.full_name ?? "this student";
-    const accepted = await confirmAction({
-      title: verify ? `Verify ${name}?` : `Reject ${name}?`,
-      message: verify ? "They will be able to see your courses and mark attendance." : "They will lose access to your class and cannot mark attendance.",
-      confirmLabel: verify ? "Verify" : "Reject",
-    });
-    if (!accepted) return;
-    setMessage("");
-    decide.mutate({ id, verify }, { onError: (failure) => setMessage(failure.message) });
-  }
-
-  async function resetPassword(id: string, name: string) {
-    const accepted = await confirmAction({
-      title: `Reset the password for ${name}?`,
-      message: "Their current password stops working immediately. You will be shown a temporary password to give them.",
-      confirmLabel: "Reset password",
-    });
-    if (!accepted) return;
-    setMessage("");
-    reset.mutate(id, {
-      onSuccess: (password) => {
-        setCopied(false);
-        setIssued({ name, password });
-      },
-      onError: (failure) => setMessage(failure.message),
-    });
-  }
-
-  async function copyPassword(password: string) {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopied(true);
-    } catch {
-      setMessage("Could not copy automatically. Select the password and copy it manually.");
-    }
-  }
-
-  const rows: Row[] = (data ?? []).map((student) => ({
-    key: student.id,
-    status: student.status,
-    text: `${student.full_name} ${student.matric_number ?? ""}`,
-    cells: [
-      student.full_name,
-      student.matric_number ?? "—",
-      formatDate(student.created_at),
-      <Pill key="s" status={student.status} />,
-      <span key="a" className="rc-row-actions">
-        {student.status !== "verified" && (
-          <Button type="button" className="rc-button rc-button-primary rc-row-button" disabled={decide.isPending} onClick={() => void act(student.id, true)}>
-            Verify
-          </Button>
-        )}
-        {student.status !== "rejected" && (
-          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={decide.isPending} onClick={() => void act(student.id, false)}>
-            Reject
-          </Button>
-        )}
-        {student.status === "verified" && (
-          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={reset.isPending} onClick={() => void resetPassword(student.id, student.full_name)}>
-            Reset password
-          </Button>
-        )}
-      </span>,
-    ],
-  }));
-
-  return (
-    <>
-      <FormMessage text={issued ? "" : message} />
-      <RecordsBlock
-        columns={["Student name", "Matric number", "Registration date", "Verification status", "Actions"]}
-        rows={rows}
-        loading={isLoading}
-        error={error}
-        statusOptions={["pending", "verified", "rejected"]}
-        empty={{ icon: Users, title: "No students yet", description: "Students appear here after they register with your class code." }}
-      />
-      {issued && (
-        <Dialog title={`Temporary password for ${issued.name}`} eyebrow="PASSWORD RESET" onClose={() => setIssued(null)}>
-          <p className="rc-muted-copy">This is shown only once. Give it to the student privately. They should sign in with it, then change it from their profile.</p>
-          <div className="rc-credential">
-            <span className="rc-label">TEMPORARY PASSWORD</span>
-            <h2 className="rc-code-value">{issued.password}</h2>
-          </div>
-          <FormMessage text={message} />
-          <div className="rc-dialog-actions">
-            <Button type="button" variant="outline" className="rc-button rc-button-outline" onClick={() => void copyPassword(issued.password)}>
-              <Copy aria-hidden="true" /> {copied ? "Copied" : "Copy password"}
-            </Button>
-            <Button type="button" className="rc-button rc-button-primary" onClick={() => setIssued(null)}>
-              Done
-            </Button>
-          </div>
-        </Dialog>
-      )}
-    </>
-  );
-}
-*/
-
-
-/* ---------- Students ---------- */
-
 function StudentsScreen() {
   const { data, isLoading, error } = useClassStudents();
   const photos = usePhotoUrls((data ?? []).map((student) => student.photo_path));
@@ -489,7 +375,7 @@ function StudentsScreen() {
   return (
     <>
       <FormMessage text={issued ? "" : message} />
-            <DeviceRequests />
+      <DeviceRequests />
       <RecordsBlock
         columns={["Photo", "Student name", "Matric number", "Registration date", "Verification status", "Actions"]}
         rows={rows}
@@ -532,7 +418,6 @@ function StudentsScreen() {
     </>
   );
 }
-
 
 /* ---------- Courses ---------- */
 
@@ -670,6 +555,7 @@ function SessionsScreen() {
   const [editing, setEditing] = useState<SessionRow | null>(null);
   const [viewing, setViewing] = useState<SessionRow | null>(null);
   const [checking, setChecking] = useState<SessionRow | null>(null);
+  const [sharing, setSharing] = useState<SessionRow | null>(null);
   const [message, setMessage] = useState("");
 
   const activeCourses = (courses.data ?? []).filter((course) => course.status === "active");
@@ -750,6 +636,11 @@ function SessionsScreen() {
             PIN / QR
           </Button>
         )}
+        {session.status !== "closed" && (
+          <Button type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" onClick={() => setSharing(session)}>
+            Share
+          </Button>
+        )}
       </span>,
     ],
   }));
@@ -783,6 +674,7 @@ function SessionsScreen() {
       )}
       {viewing && <CredentialsDialog session={viewing} onClose={() => setViewing(null)} />}
       {checking && <SessionAttendanceDialog session={checking} onClose={() => setChecking(null)} />}
+      {sharing && <ShareSessionDialog session={sharing} onClose={() => setSharing(null)} />}
     </>
   );
 }
