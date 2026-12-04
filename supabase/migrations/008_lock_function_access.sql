@@ -45,7 +45,7 @@ begin
         'open_session', 'close_session', 'decide_late_attendance', 'override_attendance', 'cr_stats',
                 'reapply_cr_application', 'decide_device_change',
         -- student
-                'student_stats', 'student_course_summary',
+                        'student_stats', 'student_course_summary', 'session_distance',
         -- everyone
                 'accept_privacy_notice',
         -- profile photos (also used by storage security rules)
