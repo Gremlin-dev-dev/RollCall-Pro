@@ -569,3 +569,17 @@ button.rc-avatar { cursor: pointer; }
 .rc-checkin-result .rc-muted-copy { margin: 0; }
 .rc-checkin-result-icon { display: grid; flex: 0 0 auto; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #14633b; color: #fff; }
 .rc-checkin-result-icon svg { width: 22px; height: 22px; }
+
+
+
+
+
+/* ---- Check-in colours: brand orange instead of green ---- */
+.rc-chip-ok { border-color: #f0b29a; background: #fdeee8; color: #b3401f; }
+.rc-chip-ok { border-color: color-mix(in srgb, var(--rc-red) 45%, white); background: color-mix(in srgb, var(--rc-red) 10%, white); color: color-mix(in srgb, var(--rc-red) 85%, black); }
+.rc-chip-warn { border-color: var(--rc-line); background: var(--rc-field); color: var(--rc-ink); }
+.rc-chip-bad { border-color: var(--rc-ink); background: var(--rc-ink); color: #fff; }
+.rc-chip-info { border-color: var(--rc-ink); background: transparent; color: var(--rc-ink); }
+.rc-checkin-result { border-color: #f0b29a; background: #fdeee8; }
+.rc-checkin-result { border-color: color-mix(in srgb, var(--rc-red) 45%, white); background: color-mix(in srgb, var(--rc-red) 10%, white); }
+.rc-checkin-result-icon { background: var(--rc-red); }
