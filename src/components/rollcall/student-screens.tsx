@@ -386,7 +386,7 @@ function MarkAttendance() {
           </div>
         </>
       )}
-      <Notice text={message} tone={success ? "success" : "error"} />
+      <Notice text={success && alreadySubmitted ? "" : message} tone={success ? "success" : "error"} />
       <div className="rc-data-disclaimer">
         <MapPin aria-hidden="true" /> Your location is used while this screen is open to show your distance, and again when you press Submit. Only the Submit location is saved.
       </div>
