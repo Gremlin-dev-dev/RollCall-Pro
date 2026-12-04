@@ -13,6 +13,7 @@ import { WorkspaceShell } from "@/components/rollcall/workspace-shell";
 import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
+import { captureCheckinLink, peekCheckinLink } from "@/lib/deeplink";
 import { useStudentDevices } from "@/lib/passkey";
 import { PRIVACY_VERSION } from "@/lib/privacy";
 import { registerServiceWorker } from "@/lib/pwa";
@@ -39,7 +40,10 @@ function AppContent() {
   const confirmAction = useConfirm();
   const recovering = useRecovering();
   const [authRole, setAuthRole] = useState<Role>("student");
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSection] = useState<Section>(() => {
+    captureCheckinLink();
+    return peekCheckinLink() ? "mark-attendance" : "overview";
+  });
   const [deviceSkipped, setDeviceSkipped] = useState(false);
   const devices = useStudentDevices(auth.phase === "ready" && auth.account?.profile?.role === "student");
 
@@ -172,7 +176,7 @@ function AppContent() {
   return (
     <WorkspaceShell
       role={profile.role}
-      section={section}
+      section={profile.role !== "student" && section === "mark-attendance" ? "overview" : section}
       onSectionChange={setSection}
       userName={profile.full_name}
       onSignOut={() => void signOut()}
