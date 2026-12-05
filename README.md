@@ -37,6 +37,7 @@ A university attendance management system. Class representatives open attendance
 - Create, edit, archive, and restore courses
 - Create attendance sessions for a week and venue (QR, PIN, or both, GPS radius, late window of 0 to 60 minutes)
 - Edit or delete a session that has not opened yet
+- Share a check-in link (WhatsApp, Snapchat, anywhere) that opens the students' check-in for that session. The PIN is only put in the link if the CR chooses to
 - Open sessions by hand; sessions **close automatically** when their window ends
 - See each session's attendance and **change a student's status** with a required reason (for example when a phone failed)
 - Accept or reject late submissions
@@ -157,12 +158,13 @@ In the Supabase Dashboard open **SQL Editor**. Run the files in `supabase/migrat
 | 013 | `013_schedule_purge.sql` | Runs the daily data cleanup (pg_cron) | Once |
 | 014 | `014_session_venue.sql` | Venue for sessions (for example LT3) | Once |
 | 015 | `015_profile_photos.sql` | Profile photos: private storage bucket, rules, CR can only verify students with a photo | Once |
+| 017 | `017_checkin_distance.sql` | Live distance on the check-in screen (the server works it out; venue coordinates never reach the phone) | Once |
 | 016 | `016_device_binding.sql` | Passkey device binding and device change approvals. Closes the old direct attendance route | Once |
 
 Notes:
 - **Editing class details has no SQL file.** It uses permissions from `003`.
 - If `010` fails on its first line, enable **pg_cron** in **Database > Extensions** and run it again.
-- After the last file, run `008` once more. It ends by listing what signed-in users can call. You should see **28 rows**.
+- After the last file, run `008` once more. It ends by listing what signed-in users can call. You should see **29 rows**.
 
 ### Step 3. Turn off public sign-up
 In Supabase **Authentication** settings, turn **off** "Allow new users to sign up". Every account is created by Edge Functions, so nobody can sign up directly.
