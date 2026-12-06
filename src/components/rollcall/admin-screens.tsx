@@ -199,15 +199,17 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
 
   async function afterDecision() {
   setDecided(true);
-  setMessage("TEST: New approval flow is running.");
+
   const error = await emailApplicant(false);
 
   if (!error) {
-    setMessage("TEST: Email function returned successfully.");
+    onClose();
     return;
   }
 
-  setMessage(`TEST: Email failed. ${error}`);
+  setMessage(
+    `The decision was saved, but the email could not be sent. ${error}`
+  );
 }
 
   async function resend() {
