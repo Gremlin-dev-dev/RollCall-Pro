@@ -167,108 +167,6 @@ function ApplicationsList() {
 }
 
 
-/*
-function ReviewDialog({ application, onClose }: { application: ApplicationRow; onClose: () => void }) {
-  const review = useReviewApplication();
-  const confirmAction = useConfirm();
-  const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState("");
-  const [message, setMessage] = useState("");
-  const person = application.applicant;
-  const pending = application.status === "pending";
-
-  const details: [string, string][] = [
-    ["Name", person?.full_name ?? "—"],
-    ["Email", person?.email ?? "—"],
-    ["Matric / ID", person?.matric_number ?? "—"],
-    ["Department", person?.department ?? "—"],
-    ["Programme", person?.programme ?? "—"],
-    ["Level", person?.level ?? "—"],
-    ["Academic session", person?.academic_session ?? "—"],
-    ["Semester", person?.semester ?? "—"],
-  ];
-
-  async function decide(approve: boolean) {
-    if (!approve && reason.trim().length < 3) {
-      setMessage("Enter a reason for the rejection.");
-      return;
-    }
-    const name = person?.full_name ?? "this applicant";
-    const accepted = await confirmAction(
-      approve
-        ? {
-            title: `Approve ${name}?`,
-            message: "They will become a class representative and can set up their class right away.",
-            confirmLabel: "Approve",
-          }
-        : {
-            title: `Reject ${name}'s application?`,
-            message: "They will be notified with the reason you entered.",
-            confirmLabel: "Reject application",
-          },
-    );
-    if (!accepted) return;
-    setMessage("");
-    const input = approve ? { id: application.id, approve } : { id: application.id, approve, reason: reason.trim() };
-    review.mutate(input, {
-      onSuccess: onClose,
-      onError: (error) => setMessage(error.message),
-    });
-  }
-
-  return (
-    <Dialog title={pending ? "Review application" : "Application details"} eyebrow="CLASS REPRESENTATIVE" onClose={onClose}>
-      <dl className="rc-detail-grid">
-        {details.map(([label, value]) => (
-          <div key={label}>
-            <dt className="rc-label">{label.toUpperCase()}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {!pending && (
-        <p className="rc-muted-copy">
-          {humanize(application.status)} on {formatDate(application.reviewed_at)}.{application.rejection_reason ? ` Reason: ${application.rejection_reason}` : ""}
-        </p>
-      )}
-      {pending && rejecting && (
-        <label className="rc-field" htmlFor="reject-reason">
-          <span className="rc-label">REASON FOR REJECTION</span>
-          <textarea id="reject-reason" className="rc-textarea" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </label>
-      )}
-      {message && (
-        <p className="rc-form-notice" role="alert">
-          {message}
-        </p>
-      )}
-      <div className="rc-dialog-actions">
-        <Button type="button" variant="outline" className="rc-button rc-button-outline" onClick={onClose}>
-          Close
-        </Button>
-        {pending && !rejecting && (
-          <>
-            <Button type="button" variant="outline" className="rc-button rc-button-outline" disabled={review.isPending} onClick={() => setRejecting(true)}>
-              Reject
-            </Button>
-            <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => void decide(true)}>
-              {review.isPending ? "Approving…" : "Approve"}
-            </Button>
-          </>
-        )}
-        {pending && rejecting && (
-          <Button type="button" className="rc-button rc-button-primary" disabled={review.isPending} onClick={() => void decide(false)}>
-            {review.isPending ? "Rejecting…" : "Confirm rejection"}
-          </Button>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-*/
-
-/* ---------- Approved CRs ---------- */
-
 function ReviewDialog({ application, onClose }: { application: ApplicationRow; onClose: () => void }) {
   const review = useReviewApplication();
   const confirmAction = useConfirm();
@@ -397,6 +295,70 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
         )}
       </div>
     </Dialog>
+  );
+}
+
+/* ---------- Approved CRs ---------- */
+
+function ApprovedCrsList() {
+  const { data, isLoading, error } = useApprovedCrs();
+  const setStatus = useSetCrStatus();
+  const confirmAction = useConfirm();
+  const [message, setMessage] = useState("");
+
+  async function change(id: string, name: string, next: "active" | "suspended") {
+    const suspending = next === "suspended";
+    const accepted = await confirmAction({
+      title: suspending ? `Suspend ${name}?` : `Reactivate ${name}?`,
+      message: suspending
+        ? "They will lose access to their class representative workspace until you reactivate them."
+        : "They will regain access to their class representative workspace.",
+      confirmLabel: suspending ? "Suspend" : "Reactivate",
+    });
+    if (!accepted) return;
+    setMessage("");
+    setStatus.mutate({ id, status: next }, { onError: (failure) => setMessage(failure.message) });
+  }
+
+  const rows: Row[] = (data ?? []).map((cr) => ({
+    key: cr.id,
+    status: cr.status,
+    text: [cr.full_name, cr.email, cr.department, cr.class_name].filter(Boolean).join(" "),
+    cells: [
+      cr.full_name,
+      cr.email ?? "—",
+      cr.department ?? "—",
+      cr.class_name ?? <span key="c" className="rc-cell-muted">Not set up yet</span>,
+      <Pill key="s" status={cr.status} />,
+      formatDate(cr.created_at),
+      cr.status === "suspended" ? (
+        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => void change(cr.id, cr.full_name, "active")}>
+          Reactivate
+        </Button>
+      ) : (
+        <Button key="a" type="button" variant="outline" className="rc-button rc-button-outline rc-row-button" disabled={setStatus.isPending} onClick={() => void change(cr.id, cr.full_name, "suspended")}>
+          Suspend
+        </Button>
+      ),
+    ],
+  }));
+
+  return (
+    <>
+      {message && (
+        <p className="rc-form-notice" role="alert">
+          {message}
+        </p>
+      )}
+      <RecordsBlock
+        columns={["CR name", "Email", "Department", "Class group", "Account status", "Registered", "Actions"]}
+        rows={rows}
+        loading={isLoading}
+        error={error}
+        statusOptions={["active", "suspended"]}
+        empty={{ icon: UserRoundCheck, title: "No approved CRs yet", description: "Approved class representatives will be listed here." }}
+      />
+    </>
   );
 }
 
