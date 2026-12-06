@@ -166,6 +166,8 @@ function ApplicationsList() {
   );
 }
 
+
+/*
 function ReviewDialog({ application, onClose }: { application: ApplicationRow; onClose: () => void }) {
   const review = useReviewApplication();
   const confirmAction = useConfirm();
@@ -263,6 +265,7 @@ function ReviewDialog({ application, onClose }: { application: ApplicationRow; o
     </Dialog>
   );
 }
+*/
 
 /* ---------- Approved CRs ---------- */
 
