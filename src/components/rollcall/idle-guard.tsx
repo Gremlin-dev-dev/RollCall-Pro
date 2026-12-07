@@ -12,7 +12,7 @@ const WARNING_MS = 60_000;
  * can change a lot, so theirs is short. Students stay longer: they cannot mark attendance without
  * their registered phone anyway.
  */
-const LIMIT_MINUTES: Record<Role, number> = { admin: 1, cr: 30, student: 12 * 60 };
+const LIMIT_MINUTES: Record<Role, number> = { admin: 15, cr: 30, student: 12 * 60 };
 
 let memoryLast = Date.now();
 
