@@ -10,6 +10,7 @@ import { PrivacyNoticeDialog } from "@/components/rollcall/privacy-notice";
 import { ROLE_LABELS, type Role } from "@/components/rollcall/model";
 import { useAuth } from "@/lib/auth";
 import { startRecovery } from "@/lib/recovery";
+import { takeSignOutNotice } from "@/lib/idle";
 import { isValidEmail, isValidMatric, passwordProblem } from "@/lib/rollcall-validation";
 
 type Props = { role: Role; onRoleChange: (role: Role) => void };
@@ -18,7 +19,7 @@ type Mode = "signin" | "create";
 export function AuthView({ role, onRoleChange }: Props) {
   const auth = useAuth();
   const [mode, setMode] = useState<Mode>("signin");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => takeSignOutNotice());
   const [busy, setBusy] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
 
@@ -30,7 +31,7 @@ export function AuthView({ role, onRoleChange }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy) return; 
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (name: string) => String(data.get(name) ?? "").trim();
