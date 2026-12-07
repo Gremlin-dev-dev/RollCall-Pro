@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AuthView } from "@/components/rollcall/auth-view";
 import { ConfirmProvider } from "@/components/rollcall/confirm-provider";
 import { ForgotPasswordView } from "@/components/rollcall/forgot-password-view";
+import { IdleGuard } from "@/components/rollcall/idle-guard";
 import { DeviceSetupView } from "@/components/rollcall/device-tools";
 import { PhotoSetupView } from "@/components/rollcall/photo-tools";
 import { PrivacyConsentView } from "@/components/rollcall/privacy-notice";
@@ -14,6 +15,7 @@ import type { Role, Section } from "@/components/rollcall/model";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { captureCheckinLink, peekCheckinLink } from "@/lib/deeplink";
+import { rememberIdleSignOut } from "@/lib/idle";
 import { useStudentDevices } from "@/lib/passkey";
 import { PRIVACY_VERSION } from "@/lib/privacy";
 import { registerServiceWorker } from "@/lib/pwa";
@@ -54,6 +56,13 @@ function AppContent() {
       confirmLabel: "Sign out",
     });
     if (!accepted) return;
+    await auth.signOut();
+    queryClient.clear();
+    setSection("overview");
+  }
+
+    async function idleSignOut() {
+    rememberIdleSignOut();
     await auth.signOut();
     queryClient.clear();
     setSection("overview");
@@ -173,13 +182,16 @@ function AppContent() {
     }
   }
 
-  return (
-    <WorkspaceShell
-      role={profile.role}
-      section={profile.role !== "student" && section === "mark-attendance" ? "overview" : section}
-      onSectionChange={setSection}
-      userName={profile.full_name}
-      onSignOut={() => void signOut()}
-    />
+    return (
+    <>
+      <WorkspaceShell
+        role={profile.role}
+        section={profile.role !== "student" && section === "mark-attendance" ? "overview" : section}
+        onSectionChange={setSection}
+        userName={profile.full_name}
+        onSignOut={() => void signOut()}
+      />
+      <IdleGuard role={profile.role} onTimeout={() => void idleSignOut()} />
+    </>
   );
 }
