@@ -28,9 +28,12 @@ export function anonClient(): SupabaseClient {
 }
 
 export function clientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const first = forwarded?.split(",")[0]?.trim();
-  return first || req.headers.get("cf-connecting-ip") || "unknown";
+  // cf-connecting-ip is set by the platform and cannot be forged by the caller.
+  // x-forwarded-for can carry made-up entries at the front, so only its LAST entry is trusted.
+  const trusted = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
+  if (trusted) return trusted.trim();
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
+  return forwarded?.[forwarded.length - 1] ?? "unknown";
 }
 
 export async function readBody(req: Request): Promise<Record<string, unknown> | null> {
