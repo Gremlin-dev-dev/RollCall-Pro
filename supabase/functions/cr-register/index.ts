@@ -33,6 +33,11 @@ Deno.serve(async (req) => {
     return json({ error: "Too many attempts. Please try again later." }, 429);
   }
 
+    // A second, shared limit: even if someone hides their address, the administrator's queue cannot be flooded.
+  if (!(await allowed(admin, "cr-register:all", 30, 3600))) {
+    return json({ error: "Too many applications right now. Please try again later." }, 429);
+  }
+  
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
