@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { watchReadings, type Reading } from "@/lib/location";
 import { supabase } from "@/lib/supabase";
 
 /** A clock that ticks, so "time left" stays current. */
@@ -51,6 +52,11 @@ export type LiveDistance = {
   error: string | null;
 };
 
+export type LiveDistanceHandle = LiveDistance & {
+  /** The best fresh GPS reading from the last few seconds, or null when there is none yet. */
+  getReading: () => Reading | null;
+};
+
 const INITIAL: LiveDistance = {
   forSession: null,
   status: "locating",
@@ -63,73 +69,106 @@ const INITIAL: LiveDistance = {
   error: null,
 };
 
+const FRESH_MS = 25_000;
+const BEST_WINDOW_MS = 20_000;
+const CHECK_EVERY_MS = 20_000;
+
 /**
- * Watches the phone's location while a session is on screen and asks the server how far the venue is.
- * The venue's coordinates never reach the phone, and the server rounds the distance to 10 m.
+ * Follows the phone's GPS while a session is on screen. It keeps the most accurate recent reading
+ * (so attendance is submitted with the best location the phone can give) and asks the server how far
+ * the venue is. The venue's coordinates never reach the phone, and the server rounds the distance to 10 m.
  */
-export function useLiveDistance(sessionId: string | null): LiveDistance {
+export function useLiveDistance(sessionId: string | null): LiveDistanceHandle {
   const [state, setState] = useState<LiveDistance>(INITIAL);
+  const bestRef = useRef<Reading | null>(null);
   const unsupported = typeof navigator !== "undefined" && !navigator.geolocation;
 
   useEffect(() => {
+    bestRef.current = null;
     if (!sessionId || !navigator.geolocation) return undefined;
 
-    let latest: GeolocationPosition | null = null;
     let lastSent = 0;
+    let lastShown = 0;
     let busy = false;
     let stopped = false;
 
     async function check() {
-      const position = latest;
-      if (!position || busy || stopped) return;
+      const reading = bestRef.current;
+      if (!reading || busy || stopped) return;
       busy = true;
       lastSent = Date.now();
-      const { latitude, longitude, accuracy } = position.coords;
       try {
-        const { data, error } = await supabase.rpc("session_distance", { p_session_id: sessionId, p_lat: latitude, p_lng: longitude });
+        const { data, error } = await supabase.rpc("session_distance", {
+          p_session_id: sessionId,
+          p_lat: reading.lat,
+          p_lng: reading.lng,
+          p_accuracy: reading.accuracy,
+        });
         if (stopped) return;
         if (error) {
-          setState((previous) => ({ ...previous, forSession: sessionId, status: "ready", accuracy, error: error.message }));
+          setState((previous) => ({ ...previous, forSession: sessionId, status: "ready", error: error.message }));
           return;
         }
         const result = data as { distance_m: number | null; far: boolean; within: boolean; radius_m: number; max_accuracy_m: number };
-        setState({
+        setState((previous) => ({
           forSession: sessionId,
           status: "ready",
-          accuracy,
+          accuracy: previous.accuracy ?? reading.accuracy,
           distance: result.distance_m,
           far: result.far,
           within: result.within,
           radius: result.radius_m,
           maxAccuracy: result.max_accuracy_m,
           error: null,
-        });
+        }));
       } finally {
         busy = false;
       }
     }
 
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        latest = position;
-        if (Date.now() - lastSent > 15_000) void check();
+    const stop = watchReadings(
+      (reading) => {
+        const best = bestRef.current;
+        if (!best || reading.accuracy <= best.accuracy || reading.receivedAt - best.receivedAt > BEST_WINDOW_MS) bestRef.current = reading;
+        const now = Date.now();
+        if (now - lastShown > 1_500) {
+          lastShown = now;
+          const shown = bestRef.current;
+          setState((previous) => ({
+            ...previous,
+            forSession: sessionId,
+            accuracy: shown ? shown.accuracy : previous.accuracy,
+            status: previous.status === "denied" || previous.status === "unavailable" ? "locating" : previous.status,
+          }));
+        }
+        if (now - lastSent > CHECK_EVERY_MS) void check();
       },
-      (failure) => {
-        if (!stopped) setState({ ...INITIAL, forSession: sessionId, status: failure.code === failure.PERMISSION_DENIED ? "denied" : "unavailable" });
+      (kind) => {
+        if (!stopped && !bestRef.current) setState({ ...INITIAL, forSession: sessionId, status: kind });
       },
-      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
     );
     const timer = window.setInterval(() => {
-      if (Date.now() - lastSent > 15_000) void check();
-    }, 15_000);
+      if (Date.now() - lastSent > CHECK_EVERY_MS) void check();
+    }, CHECK_EVERY_MS);
 
     return () => {
       stopped = true;
-      navigator.geolocation.clearWatch(watchId);
+      stop();
       window.clearInterval(timer);
     };
   }, [sessionId]);
 
-  if (unsupported) return { ...INITIAL, forSession: sessionId, status: "unavailable" };
-  return state.forSession === sessionId ? state : { ...INITIAL, forSession: sessionId };
+  const base: LiveDistance = unsupported
+    ? { ...INITIAL, forSession: sessionId, status: "unavailable" }
+    : state.forSession === sessionId
+      ? state
+      : { ...INITIAL, forSession: sessionId };
+
+  return {
+    ...base,
+    getReading: () => {
+      const best = bestRef.current;
+      return best && Date.now() - best.receivedAt <= FRESH_MS ? best : null;
+    },
+  };
 }
