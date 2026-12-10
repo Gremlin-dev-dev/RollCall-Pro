@@ -145,7 +145,7 @@ export function useHistory() {
 export function useSubmitAttendance() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (v: { assertion: unknown; sessionId: string; pin: string; qrToken: string; lat: number; lng: number; accuracy: number }): Promise<SubmitResult> => submitAttendance(v),
+    mutationFn: (v: { assertion: unknown; sessionId: string; pin: string; qrToken: string; lat: number; lng: number; accuracy: number; positionTime: number }): Promise<SubmitResult> => submitAttendance(v),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: KEY });
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
