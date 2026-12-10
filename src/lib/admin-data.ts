@@ -70,7 +70,9 @@ export type StudentRow = {
   matric_number: string | null;
   created_at: string;
   membership_status: "pending" | "verified" | "rejected" | null;
+  class_id: string | null;
   class_name: string | null;
+  cr_name: string | null;
 };
 
 export type ActivityRow = {
@@ -158,15 +160,23 @@ export function useAllStudents() {
     queryFn: async (): Promise<StudentRow[]> => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, matric_number, created_at, student_memberships!student_id(status, class_groups(name))")
+        .select("id, full_name, matric_number, created_at, student_memberships!student_id(status, class_group_id, class_groups(name, cr:profiles!cr_id(full_name)))")
         .eq("role", "student")
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      type Membership = { status: StudentRow["membership_status"]; class_groups: Maybe<{ name: string }> };
-      type Raw = Omit<StudentRow, "membership_status" | "class_name"> & { student_memberships: Maybe<Membership> };
+      type Group = { name: string; cr: Maybe<{ full_name: string }> };
+      type Membership = { status: StudentRow["membership_status"]; class_group_id: string; class_groups: Maybe<Group> };
+      type Raw = Omit<StudentRow, "membership_status" | "class_id" | "class_name" | "cr_name"> & { student_memberships: Maybe<Membership> };
       return ((data ?? []) as unknown as Raw[]).map(({ student_memberships, ...row }) => {
         const membership = one(student_memberships);
-        return { ...row, membership_status: membership?.status ?? null, class_name: one(membership?.class_groups)?.name ?? null };
+        const group = one(membership?.class_groups);
+        return {
+          ...row,
+          membership_status: membership?.status ?? null,
+          class_id: membership?.class_group_id ?? null,
+          class_name: group?.name ?? null,
+          cr_name: one(group?.cr)?.full_name ?? null,
+        };
       });
     },
   });
