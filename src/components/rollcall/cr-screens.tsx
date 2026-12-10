@@ -13,6 +13,7 @@ import { SessionAttendanceDialog } from "@/components/rollcall/session-attendanc
 import { ShareSessionDialog } from "@/components/rollcall/share-session";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
+import { getBestReading } from "@/lib/location";
 import { useDeleteSession, useUpdateSession } from "@/lib/cr-actions";
 import {
   useClassStudents,
@@ -688,20 +689,19 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
   const [message, setMessage] = useState("");
   const saving = create.isPending || update.isPending;
 
-  function capture() {
-    if (!navigator.geolocation) {
-      setLocationText("Location access is not available in this browser.");
-      return;
+  async function capture() {
+    setLocationText("Getting a precise location… this can take up to 20 seconds.");
+    try {
+      const reading = await getBestReading(25, 20_000, (accuracy) => setLocationText(`Improving accuracy… ±${Math.round(accuracy)} m`));
+      setPlace({ lat: reading.lat, lng: reading.lng, accuracy: reading.accuracy });
+      setLocationText(
+        reading.accuracy <= 50
+          ? `Location captured · accuracy ±${Math.round(reading.accuracy)} m`
+          : `Location captured, but the accuracy is only ±${Math.round(reading.accuracy)} m. Move outside or near a window and capture again.`,
+      );
+    } catch (error) {
+      setLocationText(error instanceof Error ? error.message : "Location could not be captured. Check browser permission and try again.");
     }
-    setLocationText("Requesting device location…");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setPlace({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy });
-        setLocationText(`Location captured · accuracy ±${Math.round(position.coords.accuracy)} m`);
-      },
-      () => setLocationText("Location could not be captured. Check browser permission and try again."),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -718,6 +718,7 @@ function CreateSessionDialog({ courses, session, onClose }: { courses: CourseRow
     const week = Number(formValue(data, "week"));
 
     if (!place) return setMessage("Capture your location first. It becomes the attendance reference point.");
+    if (place.accuracy > 50) return setMessage(`Your location is too imprecise (±${Math.round(place.accuracy)} m). Move outside or near a window and capture it again.`);
     if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime()) || ends <= starts) return setMessage("The end time must be after the start time.");
     if (!isValidLateExtension(lateMinutes)) return setMessage("Choose a late attendance extension from 0 to 60 minutes.");
     if (!Number.isInteger(radius) || radius < 10 || radius > 1000) return setMessage("Enter a GPS radius between 10 and 1000 metres.");
