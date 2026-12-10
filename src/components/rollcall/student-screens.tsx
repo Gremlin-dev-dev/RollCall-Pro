@@ -157,20 +157,6 @@ function parseQr(text: string): QrPayload | null {
   return { sessionId: parts[1], token: parts[2] };
 }
 
-function getPosition(): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("Location access is not available in this browser."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("Location could not be captured. Allow location access in your browser and try again.")), {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 0,
-    });
-  });
-}
-
 function QrScanner({ onResult, onClose }: { onResult: (text: string) => void; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const resultRef = useRef(onResult);
@@ -259,6 +245,7 @@ function MarkAttendance() {
   const now = useNow(30_000);
   const live = useLiveDistance(selected?.id ?? null);
   const timing = selected ? sessionTiming(selected, now) : null;
+  const accuracyOk = Boolean(selected && live.accuracy !== null && live.accuracy <= selected.max_accuracy_m);
   const needsPin = selected ? selected.method !== "qr" : false;
   const needsQr = selected ? selected.method !== "pin" : false;
 
@@ -299,20 +286,28 @@ function MarkAttendance() {
       confirmLabel: "Submit",
     });
     if (!accepted) return;
+    const reading = live.getReading();
+    if (!reading) {
+      setMessage("Your location is not ready yet. Wait until the GPS accuracy appears, then try again.");
+      return;
+    }
+    if (reading.accuracy > selected.max_accuracy_m) {
+      setMessage(`Your GPS accuracy (±${Math.round(reading.accuracy)} m) is too weak. It must be ±${selected.max_accuracy_m} m or better. Move outside or near a window and wait a few seconds.`);
+      return;
+    }
     try {
       setStage("Verifying your device…");
       const assertion = await getPasskeyAssertion();
-      setStage("Getting your location…");
-      const position = await getPosition();
       setStage("Submitting…");
       const result = await submit.mutateAsync({
         assertion,
         sessionId: selected.id,
         pin: needsPin ? pin.trim() : "",
         qrToken: needsQr ? qrToken : "",
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        accuracy: position.coords.accuracy,
+        lat: reading.lat,
+        lng: reading.lng,
+        accuracy: reading.accuracy,
+        positionTime: reading.timestamp,
       });
       setSuccess(result.ok);
       setMessage(result.message);
@@ -384,8 +379,8 @@ function MarkAttendance() {
                 <Input id="attendance-pin" className="rc-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} placeholder="6 digits" />
               </label>
             )}
-            <Button type="button" className="rc-button rc-button-primary" disabled={Boolean(stage) || submit.isPending || timing?.phase === "before" || timing?.phase === "over"} onClick={() => void send()}>
-              {stage || "Submit attendance"}
+            <Button type="button" className="rc-button rc-button-primary" disabled={Boolean(stage) || submit.isPending || !accuracyOk || timing?.phase === "before" || timing?.phase === "over"} onClick={() => void send()}>
+              {stage || (accuracyOk ? "Submit attendance" : "Waiting for GPS accuracy…")}
             </Button>
           </div>
         </>
