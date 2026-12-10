@@ -399,24 +399,46 @@ function ClassGroupsList() {
 
 function StudentsList() {
   const { data, isLoading, error } = useAllStudents();
-  const rows: Row[] = (data ?? []).map((student) => ({
+  const students = data ?? [];
+
+  // One entry per class, with the number of students in it, so you can pick a class and see everyone in it.
+  const classes = new Map<string, { label: string; count: number }>();
+  for (const student of students) {
+    if (!student.class_id) continue;
+    const entry = classes.get(student.class_id) ?? { label: `${student.class_name ?? "Class"}${student.cr_name ? ` · ${student.cr_name}` : ""}`, count: 0 };
+    entry.count += 1;
+    classes.set(student.class_id, entry);
+  }
+  const classOptions = [...classes.entries()]
+    .sort((a, b) => a[1].label.localeCompare(b[1].label))
+    .map(([value, entry]) => ({ value, label: `${entry.label} (${entry.count})` }));
+
+  const rows: Row[] = students.map((student) => ({
     key: student.id,
     ...(student.membership_status ? { status: student.membership_status } : {}),
-    text: [student.full_name, student.matric_number, student.class_name].filter(Boolean).join(" "),
-    cells: [student.full_name, student.matric_number ?? "—", student.class_name ?? "—", formatDate(student.created_at), <Pill key="s" status={student.membership_status} />],
+    ...(student.class_id ? { group: student.class_id } : {}),
+    text: [student.full_name, student.matric_number, student.class_name, student.cr_name].filter(Boolean).join(" "),
+    cells: [
+      student.full_name,
+      student.matric_number ?? "—",
+      student.class_name ?? "—",
+      student.cr_name ?? "—",
+      formatDate(student.created_at),
+      <Pill key="s" status={student.membership_status} />,
+    ],
   }));
   return (
     <RecordsBlock
-      columns={["Student", "Matric number", "Class group", "Registered", "Verification status"]}
+      columns={["Student", "Matric number", "Class group", "Class representative", "Registered", "Verification status"]}
       rows={rows}
       loading={isLoading}
       error={error}
       statusOptions={["pending", "verified", "rejected"]}
+      groupFilter={{ label: "Filter by class", allLabel: "All classes", options: classOptions }}
       empty={{ icon: Users, title: "No registered students yet", description: "Students appear here after they register with a class code." }}
     />
   );
 }
-
 /* ---------- Activity logs ---------- */
 
 function ActivityList() {
