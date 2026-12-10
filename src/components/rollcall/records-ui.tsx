@@ -22,7 +22,9 @@ export function Pill({ status }: { status: string | null }) {
   return <span className={`rc-pill rc-pill-${TONES[status] ?? "warn"}`}>{humanize(status)}</span>;
 }
 
-export type Row = { key: string; text: string; status?: string; cells: ReactNode[] };
+export type Row = { key: string; text: string; status?: string; group?: string; cells: ReactNode[] };
+
+export type GroupFilter = { label: string; allLabel: string; options: { value: string; label: string }[] };
 
 export function RecordsBlock({
   columns,
@@ -31,6 +33,7 @@ export function RecordsBlock({
   error,
   empty,
   statusOptions,
+  groupFilter,
 }: {
   columns: string[];
   rows: Row[];
@@ -38,12 +41,19 @@ export function RecordsBlock({
   error: Error | null;
   empty: { icon: LucideIcon; title: string; description: string };
   statusOptions?: string[];
+  groupFilter?: GroupFilter;
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [group, setGroup] = useState("all");
   const query = search.trim().toLowerCase();
-  const visible = rows.filter((row) => (status === "all" || row.status === status) && (!query || row.text.toLowerCase().includes(query)));
-  const filtering = Boolean(query) || status !== "all";
+  const visible = rows.filter(
+    (row) =>
+      (status === "all" || row.status === status) &&
+      (group === "all" || row.group === group) &&
+      (!query || row.text.toLowerCase().includes(query)),
+  );
+  const filtering = Boolean(query) || status !== "all" || group !== "all";
 
   return (
     <section className="rc-section-block rc-records-block">
@@ -52,6 +62,19 @@ export function RecordsBlock({
           <span className="rc-sr-only">Search records</span>
           <Input className="rc-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search records" />
         </label>
+        {groupFilter && (
+          <label className="rc-filter-select">
+            <span className="rc-sr-only">{groupFilter.label}</span>
+            <select className="rc-select" value={group} onChange={(event) => setGroup(event.target.value)}>
+              <option value="all">{groupFilter.allLabel}</option>
+              {groupFilter.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {statusOptions && (
           <label className="rc-filter-select">
             <span className="rc-sr-only">Filter by status</span>
@@ -96,7 +119,7 @@ export function RecordsBlock({
         <EmptyState
           icon={empty.icon}
           title={filtering ? "No records match your filters" : empty.title}
-          description={filtering ? "Try a different search or status." : empty.description}
+          description={filtering ? "Try a different search or filter." : empty.description}
         />
       ) : (
         <p className="rc-record-filter-note">
