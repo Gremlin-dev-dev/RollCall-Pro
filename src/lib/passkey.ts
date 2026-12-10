@@ -199,6 +199,7 @@ export async function submitAttendance(input: {
   lat: number;
   lng: number;
   accuracy: number;
+  positionTime: number;
 }): Promise<SubmitOutcome> {
   return callPasskey<SubmitOutcome>({ action: "submit", ...input });
 }
