@@ -208,6 +208,15 @@ Deno.serve(async (req) => {
     if (!UUID.test(sessionId) || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(accuracy)) {
       return json({ error: "Invalid request." }, 400);
     }
+    // The location reading must be recent. This blocks old, saved readings being replayed.
+    const positionTime = Number(body.positionTime);
+    if (!Number.isFinite(positionTime) || Math.abs(Date.now() - positionTime) > 180_000) {
+      return json({
+        ok: false,
+        code: "stale_location",
+        message: "Your location reading is out of date, or your phone's clock is wrong. Check your date and time settings and try again.",
+      });
+    }
     const pin = typeof body.pin === "string" && body.pin ? body.pin : null;
     const qrToken = typeof body.qrToken === "string" && body.qrToken ? body.qrToken : null;
 
