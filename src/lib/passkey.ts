@@ -48,6 +48,51 @@ async function callPasskey<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/* ---------- remembering which phone this is ---------- */
+
+const MARKER_PREFIX = "rollcall.device:";
+
+async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+/** Remembers, on this phone only, which passkey it holds. */
+async function rememberDevice(credentialId: string): Promise<void> {
+  const userId = await currentUserId();
+  if (!userId) return;
+  try {
+    localStorage.setItem(MARKER_PREFIX + userId, credentialId);
+  } catch {
+    // storage can be blocked; the messages simply become more general
+  }
+}
+
+async function recallDevice(): Promise<string | null> {
+  const userId = await currentUserId();
+  if (!userId) return null;
+  try {
+    return localStorage.getItem(MARKER_PREFIX + userId);
+  } catch {
+    return null;
+  }
+}
+
+async function registeredDeviceLabel(): Promise<string | null> {
+  const { data } = await supabase.from("student_devices").select("label").eq("status", "active").maybeSingle();
+  return (data as { label: string | null } | null)?.label ?? null;
+}
+
+/** A clear explanation of why this phone cannot be used to mark attendance. */
+async function deviceProblemMessage(kind: "replaced" | "unknown" | "cancelled"): Promise<string> {
+  if (kind === "cancelled") return "The device check was cancelled or timed out. Please try again.";
+  const label = await registeredDeviceLabel();
+  if (kind === "replaced") {
+    return `This phone is no longer your attendance device.${label ? ` Your class representative approved a different one (${label}).` : ""} Use that phone, or open Profile and request a device change.`;
+  }
+  return `This is not the phone you originally set up your passkey on.${label ? ` Your attendance device is ${label}.` : ""} Use that phone to mark attendance, or open Profile > Attendance device > Request device change so your class representative can approve this one. If this is your registered phone, try again and confirm with your screen lock.`;
+}
+
 /** A short, friendly name for this device, such as "Android phone (Chrome)". */
 export function deviceLabel(): string {
   const ua = navigator.userAgent;
@@ -138,6 +183,7 @@ export async function registerPasskey(): Promise<"active" | "pending"> {
     },
   };
   const result = await callPasskey<{ status: "active" | "pending" }>({ action: "register-verify", credential: payload, label: deviceLabel() });
+  await rememberDevice(credential.id);
   return result.status;
 }
 
@@ -154,6 +200,13 @@ type RequestJson = {
 /** Asks the phone to prove it is the registered device (fingerprint, face, PIN or pattern). */
 export async function getPasskeyAssertion(): Promise<unknown> {
   const { options } = await callPasskey<{ options: RequestJson }>({ action: "auth-options" });
+  const activeId = options.allowCredentials?.[0]?.id ?? null;
+  const remembered = await recallDevice();
+
+  // This phone set up a different passkey earlier, and a newer device has since been approved.
+  if (remembered && activeId && remembered !== activeId) {
+    throw new Error(await deviceProblemMessage("replaced"));
+  }
 
   let credential: PublicKeyCredential | null = null;
   try {
@@ -163,17 +216,21 @@ export async function getPasskeyAssertion(): Promise<unknown> {
         ...(options.rpId ? { rpId: options.rpId } : {}),
         ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
         ...(options.userVerification ? { userVerification: options.userVerification } : {}),
+        // Only the passkey on THIS phone counts. Using another phone through a QR code is not allowed.
         allowCredentials: (options.allowCredentials ?? []).map((entry) => ({
           id: fromB64u(entry.id),
           type: "public-key" as const,
-          ...(entry.transports ? { transports: entry.transports } : {}),
+          transports: ["internal"] as AuthenticatorTransport[],
         })),
       },
     })) as PublicKeyCredential | null;
   } catch {
-    throw new Error("We could not verify this device. If you are using a new phone, open Profile and request a device change.");
+    // The browser does not say whether the person cancelled or this phone has no passkey,
+    // so we use what this phone remembers about itself.
+    throw new Error(await deviceProblemMessage(remembered && remembered === activeId ? "cancelled" : "unknown"));
   }
   if (!credential) throw new Error("The device check did not complete. Please try again.");
+  await rememberDevice(credential.id);
 
   const response = credential.response as AuthenticatorAssertionResponse;
   return {
