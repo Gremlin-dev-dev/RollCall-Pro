@@ -54,6 +54,8 @@ export type HistoryRow = {
   session_id: string;
   status: "present" | "late_pending" | "present_late" | "rejected" | "absent";
   submitted_at: string | null;
+  decided_at: string | null;
+  distance_m: number | null;
   course_code: string;
   course_title: string;
   session_title: string;
@@ -107,7 +109,7 @@ export function useOpenSessions() {
     queryKey: [...KEY, "open-sessions"],
     refetchInterval: 20_000,
     queryFn: async (): Promise<OpenSession[]> => {
-            const { data, error } = await supabase.rpc("list_student_sessions").select(SESSION_COLUMNS).eq("status", "open").order("starts_at", { ascending: false });
+      const { data, error } = await supabase.rpc("list_student_sessions").select(SESSION_COLUMNS).eq("status", "open").order("starts_at", { ascending: false });
       if (error) throw new Error(error.message);
       // Hide sessions whose window (end time + late extension) has already passed, without waiting for the server timer.
       return ((data ?? []) as unknown as OpenSession[]).filter((session) => Date.now() <= new Date(session.ends_at).getTime() + session.late_extension_minutes * 60_000);
@@ -118,16 +120,17 @@ export function useOpenSessions() {
 export function useHistory() {
   return useQuery({
     queryKey: [...KEY, "history"],
+    refetchInterval: 20_000,
     queryFn: async (): Promise<HistoryRow[]> => {
       const [records, sessions] = await Promise.all([
-        supabase.from("attendance_records").select("id, session_id, status, submitted_at, created_at").order("created_at", { ascending: false }),
+        supabase.from("attendance_records").select("id, session_id, status, submitted_at, decided_at, distance_m, created_at").order("created_at", { ascending: false }),
         supabase.rpc("list_student_sessions").select("id, course_code, course_title, title, session_date, venue"),
       ]);
       if (records.error) throw new Error(records.error.message);
       if (sessions.error) throw new Error(sessions.error.message);
       const byId = new Map<string, { course_code: string; course_title: string; title: string; session_date: string; venue: string | null }>();
       for (const s of (sessions.data ?? []) as unknown as { id: string; course_code: string; course_title: string; title: string; session_date: string; venue: string | null }[]) byId.set(s.id, s);
-      return ((records.data ?? []) as unknown as Pick<HistoryRow, "id" | "session_id" | "status" | "submitted_at">[]).map((r) => {
+      return ((records.data ?? []) as unknown as Pick<HistoryRow, "id" | "session_id" | "status" | "submitted_at" | "decided_at" | "distance_m">[]).map((r) => {
         const session = byId.get(r.session_id);
         return {
           ...r,
