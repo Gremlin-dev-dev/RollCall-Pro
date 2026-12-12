@@ -77,11 +77,26 @@ const RESULT_TITLES: Record<string, string> = {
   late_pending: "Late submission sent for review",
   present_late: "Late attendance accepted",
   rejected: "Attendance was rejected",
+  absent: "You were marked absent",
 };
 
-/** Shown after attendance is recorded. */
-export function AttendanceResultCard({ submittedAt, status, distance, far }: { submittedAt: string | null; status: string; distance: number | null; far: boolean }) {
-  const time = submittedAt ? timeText(submittedAt) : "";
+/** Shown whenever attendance exists for the session, whether the student submitted it or the class representative marked it. */
+export function AttendanceResultCard({
+  submittedAt,
+  decidedAt,
+  status,
+  distance,
+}: {
+  submittedAt: string | null;
+  decidedAt: string | null;
+  status: string;
+  distance: number | null;
+}) {
+  let detail = "Recorded";
+  if (submittedAt) detail = `Checked in at ${timeText(submittedAt)}`;
+  else if (decidedAt) detail = `Marked by your class representative at ${timeText(decidedAt)}`;
+  const distanceText = submittedAt && distance !== null ? ` · ${formatDistance(Math.round(distance), false)} from the venue` : "";
+
   return (
     <div className="rc-checkin-result">
       <span className="rc-checkin-result-icon">
@@ -90,8 +105,8 @@ export function AttendanceResultCard({ submittedAt, status, distance, far }: { s
       <div>
         <h3>{RESULT_TITLES[status] ?? "Attendance recorded"}</h3>
         <p className="rc-muted-copy">
-          {time ? `Checked in at ${time}` : "Recorded"}
-          {distance !== null || far ? ` · ${formatDistance(distance, far)} from the venue` : ""}
+          {detail}
+          {distanceText}
         </p>
       </div>
       <Pill status={status} />
