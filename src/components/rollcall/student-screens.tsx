@@ -240,10 +240,10 @@ function MarkAttendance() {
 
   const open = useMemo(() => sessions.data ?? [], [sessions.data]);
   const selected = open.find((session) => session.id === selectedId) ?? open[0] ?? null;
-  const submittedRow = selected ? (history.data ?? []).find((row) => row.session_id === selected.id && row.submitted_at) : undefined;
+  const submittedRow = selected ? (history.data ?? []).find((row) => row.session_id === selected.id) : undefined;
   const alreadySubmitted = Boolean(submittedRow);
   const now = useNow(30_000);
-  const live = useLiveDistance(selected?.id ?? null);
+  const live = useLiveDistance(alreadySubmitted ? null : (selected?.id ?? null));
   const timing = selected ? sessionTiming(selected, now) : null;
   const accuracyOk = Boolean(selected && live.accuracy !== null && live.accuracy <= selected.max_accuracy_m);
   const needsPin = selected ? selected.method !== "qr" : false;
@@ -357,7 +357,7 @@ function MarkAttendance() {
       <SessionCheckinCard session={selected} live={live} now={now} />
 
       {alreadySubmitted ? (
-        submittedRow ? <AttendanceResultCard submittedAt={submittedRow.submitted_at} status={submittedRow.status} distance={live.distance} far={live.far} /> : null
+             submittedRow ? <AttendanceResultCard submittedAt={submittedRow.submitted_at} decidedAt={submittedRow.decided_at} status={submittedRow.status} distance={submittedRow.distance_m} /> : null
       ) : (
         <>
           {needsQr && (
